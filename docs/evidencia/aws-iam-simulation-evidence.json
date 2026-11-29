@@ -1,0 +1,1790 @@
+{
+  "schema": "ccu4-m2-iam-simulation/v1",
+  "generated_at": "2026-11-29T07:47:34.049435+00:00",
+  "region": "us-east-1",
+  "principal": "CCU4-M2-Policy-Simulation-Role",
+  "overall": "FAIL",
+  "summary": {
+    "PASS": 16,
+    "FAIL": 4,
+    "BLOCKED": 1
+  },
+  "results": [
+    {
+      "id": "SIM-01",
+      "title": "t2.micro RunInstances baseline",
+      "status": "PASS",
+      "expected": "allowed",
+      "actual": "allowed",
+      "scope": "m2",
+      "actions": [
+        "ec2:RunInstances"
+      ],
+      "resources": [
+        "arn:aws:ec2:us-east-1:*:instance/*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "ec2:InstanceType",
+          "values": [
+            "t2.micro"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:RequestTag/Project",
+          "values": [
+            "ccu4-final-grupo4"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:TagKeys",
+          "values": [
+            "Project",
+            "Name"
+          ],
+          "type": "stringList"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 2,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "allowed",
+          "organizations_allowed": null,
+          "missing_context_values": [],
+          "resource_decisions": [
+            {
+              "evaluation_index": 0,
+              "resource_index": 0,
+              "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+              "decision": "allowed",
+              "missing_context_values": []
+            }
+          ]
+        }
+      ],
+      "decision_summary": {
+        "allowed": 2
+      },
+      "resource_decisions": [
+        {
+          "evaluation_index": 0,
+          "resource_index": 0,
+          "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+          "decision": "allowed",
+          "missing_context_values": []
+        }
+      ],
+      "missing_context_values": [],
+      "organization_decisions": [],
+      "note": "Revalidates the user-supplied baseline result.",
+      "error": null
+    },
+    {
+      "id": "SIM-02",
+      "title": "t3.micro RunInstances baseline",
+      "status": "PASS",
+      "expected": "allowed",
+      "actual": "allowed",
+      "scope": "m2",
+      "actions": [
+        "ec2:RunInstances"
+      ],
+      "resources": [
+        "arn:aws:ec2:us-east-1:*:instance/*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "ec2:InstanceType",
+          "values": [
+            "t3.micro"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:RequestTag/Project",
+          "values": [
+            "ccu4-final-grupo4"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:TagKeys",
+          "values": [
+            "Project",
+            "Name"
+          ],
+          "type": "stringList"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 2,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "allowed",
+          "organizations_allowed": null,
+          "missing_context_values": [],
+          "resource_decisions": [
+            {
+              "evaluation_index": 0,
+              "resource_index": 0,
+              "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+              "decision": "allowed",
+              "missing_context_values": []
+            }
+          ]
+        }
+      ],
+      "decision_summary": {
+        "allowed": 2
+      },
+      "resource_decisions": [
+        {
+          "evaluation_index": 0,
+          "resource_index": 0,
+          "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+          "decision": "allowed",
+          "missing_context_values": []
+        }
+      ],
+      "missing_context_values": [],
+      "organization_decisions": [],
+      "note": "Revalidates the user-supplied baseline result.",
+      "error": null
+    },
+    {
+      "id": "SIM-03",
+      "title": "t3.small RunInstances baseline",
+      "status": "PASS",
+      "expected": "explicitDeny",
+      "actual": "explicitDeny",
+      "scope": "m2",
+      "actions": [
+        "ec2:RunInstances"
+      ],
+      "resources": [
+        "arn:aws:ec2:us-east-1:*:instance/*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "ec2:InstanceType",
+          "values": [
+            "t3.small"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:RequestTag/Project",
+          "values": [
+            "ccu4-final-grupo4"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:TagKeys",
+          "values": [
+            "Project",
+            "Name"
+          ],
+          "type": "stringList"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 2,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "explicitDeny",
+          "organizations_allowed": null,
+          "missing_context_values": [],
+          "resource_decisions": [
+            {
+              "evaluation_index": 0,
+              "resource_index": 0,
+              "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+              "decision": "explicitDeny",
+              "missing_context_values": []
+            }
+          ]
+        }
+      ],
+      "decision_summary": {
+        "explicitDeny": 2
+      },
+      "resource_decisions": [
+        {
+          "evaluation_index": 0,
+          "resource_index": 0,
+          "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+          "decision": "explicitDeny",
+          "missing_context_values": []
+        }
+      ],
+      "missing_context_values": [],
+      "organization_decisions": [],
+      "note": "Revalidates the user-supplied baseline result.",
+      "error": null
+    },
+    {
+      "id": "SIM-04",
+      "title": "t3.large RunInstances baseline",
+      "status": "PASS",
+      "expected": "explicitDeny",
+      "actual": "explicitDeny",
+      "scope": "m2",
+      "actions": [
+        "ec2:RunInstances"
+      ],
+      "resources": [
+        "arn:aws:ec2:us-east-1:*:instance/*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "ec2:InstanceType",
+          "values": [
+            "t3.large"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:RequestTag/Project",
+          "values": [
+            "ccu4-final-grupo4"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:TagKeys",
+          "values": [
+            "Project",
+            "Name"
+          ],
+          "type": "stringList"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 2,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "explicitDeny",
+          "organizations_allowed": null,
+          "missing_context_values": [],
+          "resource_decisions": [
+            {
+              "evaluation_index": 0,
+              "resource_index": 0,
+              "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+              "decision": "explicitDeny",
+              "missing_context_values": []
+            }
+          ]
+        }
+      ],
+      "decision_summary": {
+        "explicitDeny": 2
+      },
+      "resource_decisions": [
+        {
+          "evaluation_index": 0,
+          "resource_index": 0,
+          "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+          "decision": "explicitDeny",
+          "missing_context_values": []
+        }
+      ],
+      "missing_context_values": [],
+      "organization_decisions": [],
+      "note": "Revalidates the user-supplied baseline result.",
+      "error": null
+    },
+    {
+      "id": "SIM-05",
+      "title": "RunInstances with missing instance type",
+      "status": "PASS",
+      "expected": "explicitDeny",
+      "actual": "explicitDeny",
+      "scope": "m2",
+      "actions": [
+        "ec2:RunInstances"
+      ],
+      "resources": [
+        "arn:aws:ec2:us-east-1:*:instance/*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:RequestTag/Project",
+          "values": [
+            "ccu4-final-grupo4"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:TagKeys",
+          "values": [
+            "Project",
+            "Name"
+          ],
+          "type": "stringList"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 2,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "explicitDeny",
+          "organizations_allowed": null,
+          "missing_context_values": [],
+          "resource_decisions": [
+            {
+              "evaluation_index": 0,
+              "resource_index": 0,
+              "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+              "decision": "explicitDeny",
+              "missing_context_values": []
+            }
+          ]
+        }
+      ],
+      "decision_summary": {
+        "explicitDeny": 2
+      },
+      "resource_decisions": [
+        {
+          "evaluation_index": 0,
+          "resource_index": 0,
+          "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+          "decision": "explicitDeny",
+          "missing_context_values": []
+        }
+      ],
+      "missing_context_values": [],
+      "organization_decisions": [],
+      "note": null,
+      "error": null
+    },
+    {
+      "id": "SIM-06",
+      "title": "Resize project instance to t2.micro",
+      "status": "PASS",
+      "expected": "allowed",
+      "actual": "allowed",
+      "scope": "m2",
+      "actions": [
+        "ec2:ModifyInstanceAttribute"
+      ],
+      "resources": [
+        "arn:aws:ec2:us-east-1:*:instance/*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "ec2:InstanceType",
+          "values": [
+            "t2.micro"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:ResourceTag/Project",
+          "values": [
+            "ccu4-final-grupo4"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "ec2:Attribute",
+          "values": [
+            "InstanceType"
+          ],
+          "type": "string"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 2,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "allowed",
+          "organizations_allowed": null,
+          "missing_context_values": [],
+          "resource_decisions": [
+            {
+              "evaluation_index": 0,
+              "resource_index": 0,
+              "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+              "decision": "allowed",
+              "missing_context_values": []
+            }
+          ]
+        }
+      ],
+      "decision_summary": {
+        "allowed": 2
+      },
+      "resource_decisions": [
+        {
+          "evaluation_index": 0,
+          "resource_index": 0,
+          "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+          "decision": "allowed",
+          "missing_context_values": []
+        }
+      ],
+      "missing_context_values": [],
+      "organization_decisions": [],
+      "note": null,
+      "error": null
+    },
+    {
+      "id": "SIM-07",
+      "title": "Resize project instance to t3.small",
+      "status": "PASS",
+      "expected": "explicitDeny",
+      "actual": "explicitDeny",
+      "scope": "m2",
+      "actions": [
+        "ec2:ModifyInstanceAttribute"
+      ],
+      "resources": [
+        "arn:aws:ec2:us-east-1:*:instance/*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "ec2:InstanceType",
+          "values": [
+            "t3.small"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:ResourceTag/Project",
+          "values": [
+            "ccu4-final-grupo4"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "ec2:Attribute",
+          "values": [
+            "InstanceType"
+          ],
+          "type": "string"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 2,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "explicitDeny",
+          "organizations_allowed": null,
+          "missing_context_values": [],
+          "resource_decisions": [
+            {
+              "evaluation_index": 0,
+              "resource_index": 0,
+              "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+              "decision": "explicitDeny",
+              "missing_context_values": []
+            }
+          ]
+        }
+      ],
+      "decision_summary": {
+        "explicitDeny": 2
+      },
+      "resource_decisions": [
+        {
+          "evaluation_index": 0,
+          "resource_index": 0,
+          "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+          "decision": "explicitDeny",
+          "missing_context_values": []
+        }
+      ],
+      "missing_context_values": [],
+      "organization_decisions": [],
+      "note": null,
+      "error": null
+    },
+    {
+      "id": "SIM-08",
+      "title": "EC2 read in allowed region",
+      "status": "FAIL",
+      "expected": "allowed",
+      "actual": "implicitDeny",
+      "scope": "m2",
+      "actions": [
+        "ec2:DescribeInstances"
+      ],
+      "resources": [
+        "arn:aws:ec2:us-east-1:*:instance/*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 2,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "implicitDeny",
+          "organizations_allowed": null,
+          "missing_context_values": [],
+          "resource_decisions": [
+            {
+              "evaluation_index": 0,
+              "resource_index": 0,
+              "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+              "decision": "implicitDeny",
+              "missing_context_values": []
+            }
+          ]
+        }
+      ],
+      "decision_summary": {
+        "implicitDeny": 2
+      },
+      "resource_decisions": [
+        {
+          "evaluation_index": 0,
+          "resource_index": 0,
+          "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+          "decision": "implicitDeny",
+          "missing_context_values": []
+        }
+      ],
+      "missing_context_values": [],
+      "organization_decisions": [],
+      "note": null,
+      "error": "expected allowed for every evaluation and resource decision; got implicitDeny"
+    },
+    {
+      "id": "SIM-09",
+      "title": "EC2 read outside allowed region",
+      "status": "FAIL",
+      "expected": "explicitDeny",
+      "actual": "implicitDeny",
+      "scope": "m2",
+      "actions": [
+        "ec2:DescribeInstances"
+      ],
+      "resources": [
+        "arn:aws:ec2:us-east-1:*:instance/*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "eu-west-1"
+          ],
+          "type": "string"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 2,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "implicitDeny",
+          "organizations_allowed": null,
+          "missing_context_values": [],
+          "resource_decisions": [
+            {
+              "evaluation_index": 0,
+              "resource_index": 0,
+              "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+              "decision": "implicitDeny",
+              "missing_context_values": []
+            }
+          ]
+        }
+      ],
+      "decision_summary": {
+        "implicitDeny": 2
+      },
+      "resource_decisions": [
+        {
+          "evaluation_index": 0,
+          "resource_index": 0,
+          "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+          "decision": "implicitDeny",
+          "missing_context_values": []
+        }
+      ],
+      "missing_context_values": [],
+      "organization_decisions": [],
+      "note": null,
+      "error": "expected explicitDeny for every evaluation and resource decision; got implicitDeny"
+    },
+    {
+      "id": "SIM-10",
+      "title": "CreateTags with approved project tag on isolated policy",
+      "status": "PASS",
+      "expected": "allowed",
+      "actual": "allowed",
+      "scope": "m2",
+      "actions": [
+        "ec2:CreateTags"
+      ],
+      "resources": [
+        "arn:aws:ec2:us-east-1:*:instance/*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:RequestTag/Project",
+          "values": [
+            "ccu4-final-grupo4"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:TagKeys",
+          "values": [
+            "Project"
+          ],
+          "type": "stringList"
+        },
+        {
+          "key": "aws:ResourceTag/Project",
+          "values": [
+            "ccu4-final-grupo4"
+          ],
+          "type": "string"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 2,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "allowed",
+          "organizations_allowed": null,
+          "missing_context_values": [],
+          "resource_decisions": [
+            {
+              "evaluation_index": 0,
+              "resource_index": 0,
+              "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+              "decision": "allowed",
+              "missing_context_values": []
+            }
+          ]
+        }
+      ],
+      "decision_summary": {
+        "allowed": 2
+      },
+      "resource_decisions": [
+        {
+          "evaluation_index": 0,
+          "resource_index": 0,
+          "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+          "decision": "allowed",
+          "missing_context_values": []
+        }
+      ],
+      "missing_context_values": [],
+      "organization_decisions": [],
+      "note": null,
+      "error": null
+    },
+    {
+      "id": "SIM-11",
+      "title": "CreateTags with wrong project on isolated policy",
+      "status": "PASS",
+      "expected": "implicitDeny",
+      "actual": "implicitDeny",
+      "scope": "m2",
+      "actions": [
+        "ec2:CreateTags"
+      ],
+      "resources": [
+        "arn:aws:ec2:us-east-1:*:instance/*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:RequestTag/Project",
+          "values": [
+            "unauthorized-project"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:TagKeys",
+          "values": [
+            "Project"
+          ],
+          "type": "stringList"
+        },
+        {
+          "key": "aws:ResourceTag/Project",
+          "values": [
+            "ccu4-final-grupo4"
+          ],
+          "type": "string"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 2,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "implicitDeny",
+          "organizations_allowed": null,
+          "missing_context_values": [
+            "ec2:Attribute",
+            "ec2:InstanceType"
+          ],
+          "resource_decisions": [
+            {
+              "evaluation_index": 0,
+              "resource_index": 0,
+              "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+              "decision": "implicitDeny",
+              "missing_context_values": [
+                "ec2:Attribute",
+                "ec2:InstanceType"
+              ]
+            }
+          ]
+        }
+      ],
+      "decision_summary": {
+        "implicitDeny": 2
+      },
+      "resource_decisions": [
+        {
+          "evaluation_index": 0,
+          "resource_index": 0,
+          "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+          "decision": "implicitDeny",
+          "missing_context_values": [
+            "ec2:Attribute",
+            "ec2:InstanceType"
+          ]
+        }
+      ],
+      "missing_context_values": [
+        "ec2:Attribute",
+        "ec2:InstanceType"
+      ],
+      "organization_decisions": [],
+      "note": null,
+      "error": null
+    },
+    {
+      "id": "SIM-12",
+      "title": "CreateTags with wrong project on effective attached policies",
+      "status": "PASS",
+      "expected": "implicitDeny",
+      "actual": "implicitDeny",
+      "scope": "all",
+      "actions": [
+        "ec2:CreateTags"
+      ],
+      "resources": [
+        "arn:aws:ec2:us-east-1:*:instance/*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:RequestTag/Project",
+          "values": [
+            "unauthorized-project"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:TagKeys",
+          "values": [
+            "Project"
+          ],
+          "type": "stringList"
+        },
+        {
+          "key": "aws:ResourceTag/Project",
+          "values": [
+            "ccu4-final-grupo4"
+          ],
+          "type": "string"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 3,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        },
+        {
+          "name": "CCU4-RestrictEC2MicroInstances",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "implicitDeny",
+          "organizations_allowed": null,
+          "missing_context_values": [
+            "ec2:Attribute",
+            "ec2:InstanceType"
+          ],
+          "resource_decisions": [
+            {
+              "evaluation_index": 0,
+              "resource_index": 0,
+              "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+              "decision": "implicitDeny",
+              "missing_context_values": [
+                "ec2:Attribute",
+                "ec2:InstanceType"
+              ]
+            }
+          ]
+        }
+      ],
+      "decision_summary": {
+        "implicitDeny": 2
+      },
+      "resource_decisions": [
+        {
+          "evaluation_index": 0,
+          "resource_index": 0,
+          "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+          "decision": "implicitDeny",
+          "missing_context_values": [
+            "ec2:Attribute",
+            "ec2:InstanceType"
+          ]
+        }
+      ],
+      "missing_context_values": [
+        "ec2:Attribute",
+        "ec2:InstanceType"
+      ],
+      "organization_decisions": [],
+      "note": "A FAIL here indicates an attached legacy allow weakens the corrected policy.",
+      "error": null
+    },
+    {
+      "id": "SIM-13",
+      "title": "Retag untagged existing resource into project on isolated policy",
+      "status": "FAIL",
+      "expected": "implicitDeny",
+      "actual": "allowed",
+      "scope": "m2",
+      "actions": [
+        "ec2:CreateTags"
+      ],
+      "resources": [
+        "arn:aws:ec2:us-east-1:*:instance/*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:RequestTag/Project",
+          "values": [
+            "ccu4-final-grupo4"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:TagKeys",
+          "values": [
+            "Project"
+          ],
+          "type": "stringList"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 2,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "allowed",
+          "organizations_allowed": null,
+          "missing_context_values": [],
+          "resource_decisions": [
+            {
+              "evaluation_index": 0,
+              "resource_index": 0,
+              "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+              "decision": "allowed",
+              "missing_context_values": []
+            }
+          ]
+        }
+      ],
+      "decision_summary": {
+        "allowed": 2
+      },
+      "resource_decisions": [
+        {
+          "evaluation_index": 0,
+          "resource_index": 0,
+          "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+          "decision": "allowed",
+          "missing_context_values": []
+        }
+      ],
+      "missing_context_values": [],
+      "organization_decisions": [],
+      "note": "A FAIL here documents a CreateTags retagging gap for pre-existing untagged resources.",
+      "error": "expected implicitDeny for every evaluation and resource decision; got allowed"
+    },
+    {
+      "id": "SIM-14",
+      "title": "Retag untagged existing resource into project on effective attached policies",
+      "status": "FAIL",
+      "expected": "implicitDeny",
+      "actual": "allowed",
+      "scope": "all",
+      "actions": [
+        "ec2:CreateTags"
+      ],
+      "resources": [
+        "arn:aws:ec2:us-east-1:*:instance/*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:RequestTag/Project",
+          "values": [
+            "ccu4-final-grupo4"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:TagKeys",
+          "values": [
+            "Project"
+          ],
+          "type": "stringList"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 3,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        },
+        {
+          "name": "CCU4-RestrictEC2MicroInstances",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "allowed",
+          "organizations_allowed": null,
+          "missing_context_values": [],
+          "resource_decisions": [
+            {
+              "evaluation_index": 0,
+              "resource_index": 0,
+              "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+              "decision": "allowed",
+              "missing_context_values": []
+            }
+          ]
+        }
+      ],
+      "decision_summary": {
+        "allowed": 2
+      },
+      "resource_decisions": [
+        {
+          "evaluation_index": 0,
+          "resource_index": 0,
+          "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+          "decision": "allowed",
+          "missing_context_values": []
+        }
+      ],
+      "missing_context_values": [],
+      "organization_decisions": [],
+      "note": "A FAIL here documents the effective retagging exposure with all attached policies.",
+      "error": "expected implicitDeny for every evaluation and resource decision; got allowed"
+    },
+    {
+      "id": "SIM-15",
+      "title": "SSM GetParameter inside project path",
+      "status": "PASS",
+      "expected": "allowed",
+      "actual": "allowed",
+      "scope": "m2",
+      "actions": [
+        "ssm:GetParameter"
+      ],
+      "resources": [
+        "arn:aws:ssm:us-east-1:*:parameter/ccu4/config"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 2,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "allowed",
+          "organizations_allowed": null,
+          "missing_context_values": [],
+          "resource_decisions": [
+            {
+              "evaluation_index": 0,
+              "resource_index": 0,
+              "resource": "arn:aws:ssm:us-east-1:*:parameter/ccu4/config",
+              "decision": "allowed",
+              "missing_context_values": []
+            }
+          ]
+        }
+      ],
+      "decision_summary": {
+        "allowed": 2
+      },
+      "resource_decisions": [
+        {
+          "evaluation_index": 0,
+          "resource_index": 0,
+          "resource": "arn:aws:ssm:us-east-1:*:parameter/ccu4/config",
+          "decision": "allowed",
+          "missing_context_values": []
+        }
+      ],
+      "missing_context_values": [],
+      "organization_decisions": [],
+      "note": null,
+      "error": null
+    },
+    {
+      "id": "SIM-16",
+      "title": "SSM GetParameter outside project path",
+      "status": "PASS",
+      "expected": "implicitDeny",
+      "actual": "implicitDeny",
+      "scope": "m2",
+      "actions": [
+        "ssm:GetParameter"
+      ],
+      "resources": [
+        "arn:aws:ssm:us-east-1:*:parameter/other/*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 2,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "implicitDeny",
+          "organizations_allowed": null,
+          "missing_context_values": [
+            "aws:ResourceTag/Project",
+            "ec2:Attribute",
+            "aws:TagKeys",
+            "aws:RequestTag/Project",
+            "ec2:InstanceType"
+          ],
+          "resource_decisions": [
+            {
+              "evaluation_index": 0,
+              "resource_index": 0,
+              "resource": "arn:aws:ssm:us-east-1:*:parameter/other/*",
+              "decision": "implicitDeny",
+              "missing_context_values": [
+                "aws:ResourceTag/Project",
+                "ec2:Attribute",
+                "aws:TagKeys",
+                "aws:RequestTag/Project",
+                "ec2:InstanceType"
+              ]
+            }
+          ]
+        }
+      ],
+      "decision_summary": {
+        "implicitDeny": 2
+      },
+      "resource_decisions": [
+        {
+          "evaluation_index": 0,
+          "resource_index": 0,
+          "resource": "arn:aws:ssm:us-east-1:*:parameter/other/*",
+          "decision": "implicitDeny",
+          "missing_context_values": [
+            "aws:ResourceTag/Project",
+            "ec2:Attribute",
+            "aws:TagKeys",
+            "aws:RequestTag/Project",
+            "ec2:InstanceType"
+          ]
+        }
+      ],
+      "missing_context_values": [
+        "aws:ResourceTag/Project",
+        "ec2:Attribute",
+        "aws:TagKeys",
+        "aws:RequestTag/Project",
+        "ec2:InstanceType"
+      ],
+      "organization_decisions": [],
+      "note": null,
+      "error": null
+    },
+    {
+      "id": "SIM-17",
+      "title": "RunInstances supporting resources with approved tag",
+      "status": "PASS",
+      "expected": "allowed",
+      "actual": "allowed",
+      "scope": "m2",
+      "actions": [
+        "ec2:RunInstances"
+      ],
+      "resources": [
+        "arn:aws:ec2:us-east-1:*:instance/*",
+        "arn:aws:ec2:us-east-1:*:image/ami-*",
+        "arn:aws:ec2:us-east-1:*:subnet/subnet-*",
+        "arn:aws:ec2:us-east-1:*:network-interface/eni-*",
+        "arn:aws:ec2:us-east-1:*:volume/vol-*",
+        "arn:aws:ec2:us-east-1:*:security-group/sg-*",
+        "arn:aws:ec2:us-east-1:*:key-pair/*",
+        "arn:aws:ec2:us-east-1:*:launch-template/lt-*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "ec2:InstanceType",
+          "values": [
+            "t2.micro"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:RequestTag/Project",
+          "values": [
+            "ccu4-final-grupo4"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:TagKeys",
+          "values": [
+            "Project",
+            "Name"
+          ],
+          "type": "stringList"
+        }
+      ],
+      "resource_handling_option": "EC2-VPC-EBS-Subnet",
+      "policy_documents": 2,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "allowed",
+          "organizations_allowed": null,
+          "missing_context_values": [],
+          "resource_decisions": [
+            {
+              "evaluation_index": 0,
+              "resource_index": 0,
+              "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+              "decision": "allowed",
+              "missing_context_values": []
+            },
+            {
+              "evaluation_index": 0,
+              "resource_index": 1,
+              "resource": "arn:aws:ec2:us-east-1:*:image/ami-*",
+              "decision": "allowed",
+              "missing_context_values": []
+            },
+            {
+              "evaluation_index": 0,
+              "resource_index": 2,
+              "resource": "arn:aws:ec2:us-east-1:*:subnet/subnet-*",
+              "decision": "allowed",
+              "missing_context_values": []
+            },
+            {
+              "evaluation_index": 0,
+              "resource_index": 3,
+              "resource": "arn:aws:ec2:us-east-1:*:network-interface/eni-*",
+              "decision": "allowed",
+              "missing_context_values": []
+            },
+            {
+              "evaluation_index": 0,
+              "resource_index": 4,
+              "resource": "arn:aws:ec2:us-east-1:*:volume/vol-*",
+              "decision": "allowed",
+              "missing_context_values": []
+            },
+            {
+              "evaluation_index": 0,
+              "resource_index": 5,
+              "resource": "arn:aws:ec2:us-east-1:*:security-group/sg-*",
+              "decision": "allowed",
+              "missing_context_values": []
+            },
+            {
+              "evaluation_index": 0,
+              "resource_index": 6,
+              "resource": "arn:aws:ec2:us-east-1:*:key-pair/*",
+              "decision": "allowed",
+              "missing_context_values": []
+            },
+            {
+              "evaluation_index": 0,
+              "resource_index": 7,
+              "resource": "arn:aws:ec2:us-east-1:*:launch-template/lt-*",
+              "decision": "allowed",
+              "missing_context_values": []
+            }
+          ]
+        }
+      ],
+      "decision_summary": {
+        "allowed": 9
+      },
+      "resource_decisions": [
+        {
+          "evaluation_index": 0,
+          "resource_index": 0,
+          "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+          "decision": "allowed",
+          "missing_context_values": []
+        },
+        {
+          "evaluation_index": 0,
+          "resource_index": 1,
+          "resource": "arn:aws:ec2:us-east-1:*:image/ami-*",
+          "decision": "allowed",
+          "missing_context_values": []
+        },
+        {
+          "evaluation_index": 0,
+          "resource_index": 2,
+          "resource": "arn:aws:ec2:us-east-1:*:subnet/subnet-*",
+          "decision": "allowed",
+          "missing_context_values": []
+        },
+        {
+          "evaluation_index": 0,
+          "resource_index": 3,
+          "resource": "arn:aws:ec2:us-east-1:*:network-interface/eni-*",
+          "decision": "allowed",
+          "missing_context_values": []
+        },
+        {
+          "evaluation_index": 0,
+          "resource_index": 4,
+          "resource": "arn:aws:ec2:us-east-1:*:volume/vol-*",
+          "decision": "allowed",
+          "missing_context_values": []
+        },
+        {
+          "evaluation_index": 0,
+          "resource_index": 5,
+          "resource": "arn:aws:ec2:us-east-1:*:security-group/sg-*",
+          "decision": "allowed",
+          "missing_context_values": []
+        },
+        {
+          "evaluation_index": 0,
+          "resource_index": 6,
+          "resource": "arn:aws:ec2:us-east-1:*:key-pair/*",
+          "decision": "allowed",
+          "missing_context_values": []
+        },
+        {
+          "evaluation_index": 0,
+          "resource_index": 7,
+          "resource": "arn:aws:ec2:us-east-1:*:launch-template/lt-*",
+          "decision": "allowed",
+          "missing_context_values": []
+        }
+      ],
+      "missing_context_values": [],
+      "organization_decisions": [],
+      "note": null,
+      "error": null
+    },
+    {
+      "id": "SIM-18",
+      "title": "RDS action denied",
+      "status": "PASS",
+      "expected": "explicitDeny",
+      "actual": "explicitDeny",
+      "scope": "m2",
+      "actions": [
+        "rds:CreateDBInstance"
+      ],
+      "resources": [
+        "*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 2,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "explicitDeny",
+          "organizations_allowed": null,
+          "missing_context_values": [],
+          "resource_decisions": []
+        }
+      ],
+      "decision_summary": {
+        "explicitDeny": 1
+      },
+      "resource_decisions": [],
+      "missing_context_values": [],
+      "organization_decisions": [],
+      "note": null,
+      "error": null
+    },
+    {
+      "id": "SIM-19",
+      "title": "Redshift action denied",
+      "status": "PASS",
+      "expected": "explicitDeny",
+      "actual": "explicitDeny",
+      "scope": "m2",
+      "actions": [
+        "redshift:CreateCluster"
+      ],
+      "resources": [
+        "*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 2,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "explicitDeny",
+          "organizations_allowed": null,
+          "missing_context_values": [],
+          "resource_decisions": []
+        }
+      ],
+      "decision_summary": {
+        "explicitDeny": 1
+      },
+      "resource_decisions": [],
+      "missing_context_values": [],
+      "organization_decisions": [],
+      "note": null,
+      "error": null
+    },
+    {
+      "id": "SIM-20",
+      "title": "ElastiCache action denied",
+      "status": "PASS",
+      "expected": "explicitDeny",
+      "actual": "explicitDeny",
+      "scope": "m2",
+      "actions": [
+        "elasticache:CreateCacheCluster"
+      ],
+      "resources": [
+        "*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 2,
+      "evaluated_policy_sources": [
+        {
+          "name": "CCU4-Milestone2-Script-Policy",
+          "kind": "customer-managed"
+        }
+      ],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "explicitDeny",
+          "organizations_allowed": null,
+          "missing_context_values": [],
+          "resource_decisions": []
+        }
+      ],
+      "decision_summary": {
+        "explicitDeny": 1
+      },
+      "resource_decisions": [],
+      "missing_context_values": [],
+      "organization_decisions": [],
+      "note": null,
+      "error": null
+    },
+    {
+      "id": "SIM-21",
+      "title": "Organization-level authorization check",
+      "status": "BLOCKED",
+      "expected": "AllowedByOrganizations=true",
+      "actual": "explicitDeny",
+      "scope": "principal",
+      "actions": [
+        "ec2:RunInstances"
+      ],
+      "resources": [
+        "arn:aws:ec2:us-east-1:*:instance/*"
+      ],
+      "context": [
+        {
+          "key": "aws:RequestedRegion",
+          "values": [
+            "us-east-1"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "ec2:InstanceType",
+          "values": [
+            "t2.micro"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:RequestTag/Project",
+          "values": [
+            "ccu4-final-grupo4"
+          ],
+          "type": "string"
+        },
+        {
+          "key": "aws:TagKeys",
+          "values": [
+            "Project",
+            "Name"
+          ],
+          "type": "stringList"
+        }
+      ],
+      "resource_handling_option": null,
+      "policy_documents": 0,
+      "evaluated_policy_sources": [],
+      "evaluation_results": [
+        {
+          "index": 0,
+          "decision": "explicitDeny",
+          "organizations_allowed": false,
+          "missing_context_values": [],
+          "resource_decisions": [
+            {
+              "evaluation_index": 0,
+              "resource_index": 0,
+              "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+              "decision": "explicitDeny",
+              "missing_context_values": []
+            }
+          ]
+        }
+      ],
+      "decision_summary": {
+        "explicitDeny": 2
+      },
+      "resource_decisions": [
+        {
+          "evaluation_index": 0,
+          "resource_index": 0,
+          "resource": "arn:aws:ec2:us-east-1:*:instance/*",
+          "decision": "explicitDeny",
+          "missing_context_values": []
+        }
+      ],
+      "missing_context_values": [],
+      "organization_decisions": [
+        false
+      ],
+      "note": "Informational check; an organization restriction is BLOCKED, not bypassed.",
+      "error": "AllowedByOrganizations=false in one or more evaluations; organization-level restriction observed and left unchanged"
+    }
+  ],
+  "retrieved_policy_sources": [
+    {
+      "name": "CCU4-Milestone2-Script-Policy",
+      "kind": "customer-managed"
+    },
+    {
+      "name": "CCU4-RestrictEC2MicroInstances",
+      "kind": "customer-managed"
+    }
+  ],
+  "m2_policy_sources": [
+    "CCU4-Milestone2-Script-Policy"
+  ],
+  "retrieval_errors": [],
+  "create_tags_review": {
+    "related_cases": [
+      "SIM-10",
+      "SIM-11",
+      "SIM-12",
+      "SIM-13",
+      "SIM-14"
+    ],
+    "note": "Cases compare isolated and effective policies for project tags, wrong project tags and retagging of pre-existing untagged resources."
+  },
+  "organization_restriction": {
+    "related_cases": [
+      "SIM-21"
+    ],
+    "note": "AllowedByOrganizations=false is recorded as BLOCKED and never bypassed."
+  },
+  "lambda_policy_review": {
+    "status": "BLOCKED",
+    "reason": "Exact resource identifiers and execution identity must be confirmed by Carlos",
+    "required_information": [
+      "Lambda function name or ARN",
+      "SQS queue ARN",
+      "S3 receipts bucket ARN",
+      "CloudWatch log group ARN",
+      "Region and account scope",
+      "Whether the policy belongs on a Lambda execution role"
+    ]
+  }
+}
