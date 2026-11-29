@@ -1,9 +1,9 @@
 import argparse
 import json
 
-from aws_config import POLICY_FILE, find_exposed_credentials, load_json, validate_policy
+from aws_config import ALLOWED_TYPES, AWS_REGION, POLICY_FILE, find_exposed_credentials, load_json, validate_policy
 
-POLICY_NAME = "CCU4-Grupo4-MicroOnly-AutoScaler"
+POLICY_NAME = "CCU4-RestrictEC2MicroInstances"
 
 
 def parse_args():
@@ -26,7 +26,7 @@ def main():
 
     print(f"Política validada localmente: {POLICY_FILE.name}")
     print(f"Nombre a crear: {args.policy_name}")
-    print("Tipos permitidos: t2.micro, t3.micro | Región permitida: us-east-1")
+    print(f"Tipos permitidos: {', '.join(ALLOWED_TYPES)} | Región permitida: {AWS_REGION}")
     if not args.apply:
         print("MODO SIMULACIÓN: no se realizó ninguna llamada a AWS.")
         return
@@ -37,7 +37,7 @@ def main():
     response = session.client("iam").create_policy(
         PolicyName=args.policy_name,
         PolicyDocument=json.dumps(document),
-        Description="CCU4 Grupo 4: auto-scaler limitado a t2.micro/t3.micro en us-east-1",
+        Description=f"CCU4 Grupo 4: auto-scaler limitado a {', '.join(ALLOWED_TYPES)} en {AWS_REGION}",
     )
     print(f"Política creada: {response['Policy']['Arn']}")
     print("No se adjuntó la política a ningún usuario, grupo ni rol; eso requiere autorización explícita.")

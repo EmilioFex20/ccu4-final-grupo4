@@ -8,10 +8,12 @@ POLICY_FILE = BASE_DIR / "iam-policy-micro-only.json"
 FULL_POLICY_FILE = BASE_DIR / "iam-policy.json"
 BUDGET_FILE = BASE_DIR / "budget.json"
 ALLOWED_TYPES = ("t2.micro", "t3.micro")
-ALLOWED_REGION = "us-east-1"
+AWS_REGION = "us-east-2"
+ALLOWED_REGION = AWS_REGION
 PROJECT_TAG_KEY = "Project"
 PROJECT_TAG_VALUE = "ccu4-final-grupo4"
-M2_INSTANCE_ARN = "arn:aws:ec2:us-east-1:*:instance/*"
+M2_INSTANCE_ARN = f"arn:aws:ec2:{AWS_REGION}:*:instance/*"
+M2_VPC_ARN = f"arn:aws:ec2:{AWS_REGION}:*:vpc/*"
 EMAIL_PLACEHOLDER = "__AWS_BUDGET_EMAIL__"
 REQUIRED_ALLOW_ACTIONS = {
     "ec2:DescribeInstances",
@@ -227,7 +229,7 @@ def validate_milestone2_policy(document):
         ("ec2:RunInstances", "request", M2_INSTANCE_ARN),
         ("ec2:CreateTags", "request", None),
         ("ec2:CreateSecurityGroup", "request", None),
-        ("ec2:CreateSecurityGroup", "resource", "arn:aws:ec2:us-east-1:*:vpc/*"),
+        ("ec2:CreateSecurityGroup", "resource", M2_VPC_ARN),
         ("ec2:ModifyInstanceAttribute", "resource", M2_INSTANCE_ARN),
         ("ec2:TerminateInstances", "resource", M2_INSTANCE_ARN),
         ("ec2:AuthorizeSecurityGroupIngress", "resource", None),

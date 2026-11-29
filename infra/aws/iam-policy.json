@@ -5,7 +5,7 @@
       "Sid": "DenyNonMicroInstanceTypes",
       "Effect": "Deny",
       "Action": "ec2:RunInstances",
-      "Resource": "arn:aws:ec2:us-east-1:*:instance/*",
+      "Resource": "arn:aws:ec2:us-east-2:*:instance/*",
       "Condition": {
         "StringNotEquals": {
           "ec2:InstanceType": ["t2.micro", "t3.micro"]
@@ -16,7 +16,7 @@
       "Sid": "DenyMissingInstanceType",
       "Effect": "Deny",
       "Action": "ec2:RunInstances",
-      "Resource": "arn:aws:ec2:us-east-1:*:instance/*",
+      "Resource": "arn:aws:ec2:us-east-2:*:instance/*",
       "Condition": {
         "Null": {
           "ec2:InstanceType": "true"
@@ -27,7 +27,7 @@
       "Sid": "DenyResizeToNonMicro",
       "Effect": "Deny",
       "Action": "ec2:ModifyInstanceAttribute",
-      "Resource": "arn:aws:ec2:us-east-1:*:instance/*",
+      "Resource": "arn:aws:ec2:us-east-2:*:instance/*",
       "Condition": {
         "StringEquals": {
           "ec2:Attribute": "InstanceType"
@@ -44,7 +44,7 @@
       "Resource": "*",
       "Condition": {
         "StringNotEquals": {
-          "aws:RequestedRegion": "us-east-1"
+          "aws:RequestedRegion": "us-east-2"
         }
       }
     },
@@ -64,7 +64,7 @@
       "Sid": "AllowRunInstancesInstance",
       "Effect": "Allow",
       "Action": "ec2:RunInstances",
-      "Resource": "arn:aws:ec2:us-east-1:*:instance/*",
+      "Resource": "arn:aws:ec2:us-east-2:*:instance/*",
       "Condition": {
         "StringEquals": {
           "ec2:InstanceType": ["t2.micro", "t3.micro"],
@@ -80,13 +80,13 @@
       "Effect": "Allow",
       "Action": "ec2:RunInstances",
       "Resource": [
-        "arn:aws:ec2:us-east-1:*:image/ami-*",
-        "arn:aws:ec2:us-east-1:*:subnet/*",
-        "arn:aws:ec2:us-east-1:*:network-interface/*",
-        "arn:aws:ec2:us-east-1:*:volume/*",
-        "arn:aws:ec2:us-east-1:*:security-group/*",
-        "arn:aws:ec2:us-east-1:*:key-pair/*",
-        "arn:aws:ec2:us-east-1:*:launch-template/*"
+        "arn:aws:ec2:us-east-2:*:image/ami-*",
+        "arn:aws:ec2:us-east-2:*:subnet/*",
+        "arn:aws:ec2:us-east-2:*:network-interface/*",
+        "arn:aws:ec2:us-east-2:*:volume/*",
+        "arn:aws:ec2:us-east-2:*:security-group/*",
+        "arn:aws:ec2:us-east-2:*:key-pair/*",
+        "arn:aws:ec2:us-east-2:*:launch-template/*"
       ]
     },
     {
@@ -94,10 +94,10 @@
       "Effect": "Allow",
       "Action": "ec2:CreateTags",
       "Resource": [
-        "arn:aws:ec2:us-east-1:*:instance/*",
-        "arn:aws:ec2:us-east-1:*:security-group/*",
-        "arn:aws:ec2:us-east-1:*:network-interface/*",
-        "arn:aws:ec2:us-east-1:*:volume/*"
+        "arn:aws:ec2:us-east-2:*:instance/*",
+        "arn:aws:ec2:us-east-2:*:security-group/*",
+        "arn:aws:ec2:us-east-2:*:network-interface/*",
+        "arn:aws:ec2:us-east-2:*:volume/*"
       ],
       "Condition": {
         "StringEquals": {
@@ -112,7 +112,7 @@
       "Sid": "AllowModifyProjectInstanceType",
       "Effect": "Allow",
       "Action": "ec2:ModifyInstanceAttribute",
-      "Resource": "arn:aws:ec2:us-east-1:*:instance/*",
+      "Resource": "arn:aws:ec2:us-east-2:*:instance/*",
       "Condition": {
         "StringEquals": {
           "ec2:Attribute": "InstanceType",
@@ -125,7 +125,7 @@
       "Sid": "AllowTerminateProjectInstances",
       "Effect": "Allow",
       "Action": "ec2:TerminateInstances",
-      "Resource": "arn:aws:ec2:us-east-1:*:instance/*",
+      "Resource": "arn:aws:ec2:us-east-2:*:instance/*",
       "Condition": {
         "StringEquals": {
           "aws:ResourceTag/Project": "ccu4-final-grupo4"
@@ -136,7 +136,7 @@
       "Sid": "AllowCreateProjectSecurityGroups",
       "Effect": "Allow",
       "Action": "ec2:CreateSecurityGroup",
-      "Resource": "arn:aws:ec2:us-east-1:*:security-group/*",
+      "Resource": "arn:aws:ec2:us-east-2:*:security-group/*",
       "Condition": {
         "StringEquals": {
           "aws:RequestTag/Project": "ccu4-final-grupo4"
@@ -150,7 +150,7 @@
       "Sid": "AllowUseProjectVpcForSecurityGroups",
       "Effect": "Allow",
       "Action": "ec2:CreateSecurityGroup",
-      "Resource": "arn:aws:ec2:us-east-1:*:vpc/*",
+      "Resource": "arn:aws:ec2:us-east-2:*:vpc/*",
       "Condition": {
         "StringEquals": {
           "aws:ResourceTag/Project": "ccu4-final-grupo4"
@@ -162,8 +162,8 @@
       "Effect": "Allow",
       "Action": "ec2:AuthorizeSecurityGroupIngress",
       "Resource": [
-        "arn:aws:ec2:us-east-1:*:security-group/*",
-        "arn:aws:ec2:us-east-1:*:security-group-rule/*"
+        "arn:aws:ec2:us-east-2:*:security-group/*",
+        "arn:aws:ec2:us-east-2:*:security-group-rule/*"
       ],
       "Condition": {
         "StringEquals": {
@@ -176,8 +176,8 @@
       "Effect": "Allow",
       "Action": "ssm:GetParameter",
       "Resource": [
-        "arn:aws:ssm:us-east-1:*:parameter/ccu4/*",
-        "arn:aws:ssm:us-east-1::parameter/aws/service/ami-amazon-linux-latest/*"
+        "arn:aws:ssm:us-east-2:*:parameter/ccu4/*",
+        "arn:aws:ssm:us-east-2::parameter/aws/service/ami-amazon-linux-latest/*"
       ]
     }
   ]

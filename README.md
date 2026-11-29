@@ -116,6 +116,7 @@ curl http://localhost:8000/health
 
 ```cmd
 set AWS_ENDPOINT_URL=
+set AWS_DEFAULT_REGION=us-east-2
 set AWS_ACCESS_KEY_ID=<tu llave>
 set AWS_SECRET_ACCESS_KEY=<tu llave secreta>
 python infra/aws/aws_nodes.py launch
