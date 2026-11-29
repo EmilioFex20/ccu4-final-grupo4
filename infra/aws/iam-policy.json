@@ -90,7 +90,7 @@
       ]
     },
     {
-      "Sid": "AllowCreateProjectTags",
+      "Sid": "AllowCreateTagsOnCreate",
       "Effect": "Allow",
       "Action": "ec2:CreateTags",
       "Resource": [
@@ -101,6 +101,27 @@
       ],
       "Condition": {
         "StringEquals": {
+          "ec2:CreateAction": ["RunInstances", "CreateSecurityGroup"],
+          "aws:RequestTag/Project": "ccu4-final-grupo4"
+        },
+        "ForAllValues:StringEquals": {
+          "aws:TagKeys": ["Project", "Name"]
+        }
+      }
+    },
+    {
+      "Sid": "AllowCreateTagsOnProjectResources",
+      "Effect": "Allow",
+      "Action": "ec2:CreateTags",
+      "Resource": [
+        "arn:aws:ec2:us-east-2:*:instance/*",
+        "arn:aws:ec2:us-east-2:*:security-group/*",
+        "arn:aws:ec2:us-east-2:*:network-interface/*",
+        "arn:aws:ec2:us-east-2:*:volume/*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Project": "ccu4-final-grupo4",
           "aws:RequestTag/Project": "ccu4-final-grupo4"
         },
         "ForAllValues:StringEquals": {

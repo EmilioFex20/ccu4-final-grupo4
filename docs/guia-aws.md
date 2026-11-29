@@ -27,6 +27,8 @@ Restricciones:
 - `DenyResizeToNonMicro`: bloquea `ec2:ModifyInstanceAttribute` hacia tipos no autorizados.
 - `DenyOtherRegions`: limita todas las acciones EC2 a `us-east-2`, la región usada por el despliegue real de AWS. El despliegue local de Floci mantiene `us-east-1` en `infra/floci/deploy.bat`.
 - Permisos concedidos solo a `ec2:*`: lectura de instancias, imágenes, redes y grupos de seguridad, más `RunInstances`, `CreateTags` y `TerminateInstances`. No se conceden IAM, S3, Lambda ni `iam:PassRole`.
+- `AllowCreateTagsOnCreate`: autoriza el etiquetado durante `RunInstances` o `CreateSecurityGroup` mediante `ec2:CreateAction`; evita exigir `aws:ResourceTag/Project` antes de que exista el recurso.
+- `AllowCreateTagsOnProjectResources`: permite `CreateTags` sobre recursos existentes solo si ya tienen `Project=ccu4-final-grupo4` y la solicitud conserva esa etiqueta.
 
 ### Contrato con el auto-scaler de Emilio
 

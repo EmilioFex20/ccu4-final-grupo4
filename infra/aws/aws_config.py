@@ -244,6 +244,33 @@ def validate_milestone2_policy(document):
         if not any(checker(statement) for statement in matches):
             errors.append(f"Falta la condición de etiqueta {PROJECT_TAG_KEY} para {action}")
 
+    create_tag_allows = [
+        statement for statement in allows
+        if "ec2:CreateTags" in statement_actions(statement)
+    ]
+    if not any(
+        has_request_project_tag(statement)
+        and set(condition_values(statement, "StringEquals", "ec2:CreateAction")) >= {"RunInstances", "CreateSecurityGroup"}
+        for statement in create_tag_allows
+    ):
+        errors.append("Falta un Allow de CreateTags con ec2:CreateAction para RunInstances y CreateSecurityGroup")
+    if not any(
+        has_request_project_tag(statement) and has_resource_project_tag(statement)
+        for statement in create_tag_allows
+    ):
+        errors.append("Falta un Allow de CreateTags para recursos existentes con Project en la petición y en el recurso")
+    for statement in create_tag_allows:
+        create_actions = set(condition_values(statement, "StringEquals", "ec2:CreateAction"))
+        tag_keys = set(condition_values(statement, "ForAllValues:StringEquals", "aws:TagKeys"))
+        if not tag_keys or not tag_keys <= {"Project", "Name"}:
+            errors.append("Todo Allow de CreateTags debe restringir aws:TagKeys a Project y Name")
+        if create_actions and not has_request_project_tag(statement):
+            errors.append("Todo Allow de CreateTags con ec2:CreateAction debe exigir aws:RequestTag/Project")
+        if not create_actions and not (
+            has_request_project_tag(statement) and has_resource_project_tag(statement)
+        ):
+            errors.append("Todo Allow de CreateTags sin ec2:CreateAction debe exigir Project en la petición y en el recurso")
+
     modify_allows = [
         statement for statement in allows
         if "ec2:ModifyInstanceAttribute" in statement_actions(statement)
