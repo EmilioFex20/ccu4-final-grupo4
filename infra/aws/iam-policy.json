@@ -8,10 +8,7 @@
       "Resource": "arn:aws:ec2:us-east-1:*:instance/*",
       "Condition": {
         "StringNotEquals": {
-          "ec2:InstanceType": [
-            "t2.micro",
-            "t3.micro"
-          ]
+          "ec2:InstanceType": ["t2.micro", "t3.micro"]
         }
       }
     },
@@ -36,10 +33,7 @@
           "ec2:Attribute": "InstanceType"
         },
         "StringNotEquals": {
-          "ec2:InstanceType": [
-            "t2.micro",
-            "t3.micro"
-          ]
+          "ec2:InstanceType": ["t2.micro", "t3.micro"]
         }
       }
     },
@@ -57,11 +51,7 @@
     {
       "Sid": "DenyUnsupportedManagedServices",
       "Effect": "Deny",
-      "Action": [
-        "rds:*",
-        "redshift:*",
-        "elasticache:*"
-      ],
+      "Action": ["rds:*", "redshift:*", "elasticache:*"],
       "Resource": "*"
     },
     {
@@ -77,17 +67,11 @@
       "Resource": "arn:aws:ec2:us-east-1:*:instance/*",
       "Condition": {
         "StringEquals": {
-          "ec2:InstanceType": [
-            "t2.micro",
-            "t3.micro"
-          ],
+          "ec2:InstanceType": ["t2.micro", "t3.micro"],
           "aws:RequestTag/Project": "ccu4-final-grupo4"
         },
         "ForAllValues:StringEquals": {
-          "aws:TagKeys": [
-            "Project",
-            "Name"
-          ]
+          "aws:TagKeys": ["Project", "Name"]
         }
       }
     },
@@ -120,10 +104,7 @@
           "aws:RequestTag/Project": "ccu4-final-grupo4"
         },
         "ForAllValues:StringEquals": {
-          "aws:TagKeys": [
-            "Project",
-            "Name"
-          ]
+          "aws:TagKeys": ["Project", "Name"]
         }
       }
     },
@@ -135,10 +116,7 @@
       "Condition": {
         "StringEquals": {
           "ec2:Attribute": "InstanceType",
-          "ec2:InstanceType": [
-            "t2.micro",
-            "t3.micro"
-          ],
+          "ec2:InstanceType": ["t2.micro", "t3.micro"],
           "aws:ResourceTag/Project": "ccu4-final-grupo4"
         }
       }
@@ -164,10 +142,7 @@
           "aws:RequestTag/Project": "ccu4-final-grupo4"
         },
         "ForAllValues:StringEquals": {
-          "aws:TagKeys": [
-            "Project",
-            "Name"
-          ]
+          "aws:TagKeys": ["Project", "Name"]
         }
       }
     },
@@ -200,7 +175,10 @@
       "Sid": "AllowSsmParameterRead",
       "Effect": "Allow",
       "Action": "ssm:GetParameter",
-      "Resource": "arn:aws:ssm:us-east-1:*:parameter/ccu4/*"
+      "Resource": [
+        "arn:aws:ssm:us-east-1:*:parameter/ccu4/*",
+        "arn:aws:ssm:us-east-1::parameter/aws/service/ami-amazon-linux-latest/*"
+      ]
     }
   ]
 }
