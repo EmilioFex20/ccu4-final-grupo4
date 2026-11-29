@@ -1,43 +1,34 @@
-# Milestone Reports - Johana M1/M2
+# Reportes de milestones posteriores
 
-Status: final scoped PR preparation for Johana's Milestone 1 and Milestone 2 responsibilities under `origin/main:README.md`. Only completed, observable, in-scope work is claimed. Optional hardening and later-milestone artifacts are excluded.
+Estado: borradores al 2026-11-27. Solo se afirma lo ejecutado; las entregas de otros integrantes se marcan como pendientes cuando no están en el repositorio o no pudieron verificarse.
 
-## Milestone 1 - Base and pipeline
+## Milestone 2 · Scripts de AWS y Lambda
 
-| Responsible | Expected deliverable | Observable status |
+| Responsable | Entrega esperada | Estado observable |
 |---|---|---|
-| Emilio | Repository structure, API contract, Floci example test, and stack deployment with GHCR images | Repository structure, `docs/api.md`, and `infra/floci/` definitions are present; no visual Floci dashboard/deployment evidence is available |
-| Jesús | CI pipeline with validation, smoke test, image build, and GHCR push | Complete: `.github/workflows/ci.yml` implements all four stages and pipeline logs prove the run; visual GHCR Packages capture remains pending |
-| Carlos | Stateless API with Postgres/Redis and `/health`, frontend, Dockerfiles, and Compose | Complete: code is present and eleven supplied screenshots prove local API, frontend, and restart behavior; redacted PNGs are embedded in `docs/reporte-milestone-1.md` |
-| Johana | Pipeline captures, evidence index, and Milestone 1 report | Pipeline capture and `docs/reporte-milestone-1.md` are present; Floci dashboard capture is pending and must come from Emilio's environment |
+| Emilio | Scripts boto3 para crear, configurar y terminar instancias | Pendiente: `infra/aws/` solo contiene los archivos de Johana |
+| Carlos | Lambda que genera recibos en S3 | Pendiente: `infra/lambda/` no existe |
+| Johana | Política IAM y Budget que limiten el costo de esos scripts | Creados en AWS como `CCU4-RestrictEC2MicroInstances` y `CCU4-Budget-1USD`; capturas 14:40/14:47; sin adjunción ni prueba de denegación |
 
-Carlos's eleven screenshots document local Docker Compose work; they do not substitute for the Floci or GHCR Packages visual captures.
+Dependencia: el controller debe crear instancias con `InstanceType` explícito para que la política IAM no bloquee la prueba.
 
-## Milestone 2 - AWS scripts and serverless
+## Milestone 3 · Controller, monitoreo y proxy
 
-| Responsible | Expected deliverable | Observable status |
+| Responsable | Entrega esperada | Estado observable |
 |---|---|---|
-| Emilio | boto3 scripts to create, configure, and terminate instances | Pending: no lifecycle script evidence or terminal capture with creation/termination timestamps is present |
-| Carlos | Lambda that writes receipts to S3 | Pending: no Lambda implementation, storage contract evidence, or CloudWatch log capture is present |
-| Johana | IAM and Budget controls that limit script cost | In scope: IAM policy, Budget configuration, live IAM/Budget captures, AWS guide, and milestone reports are present and validated locally. The scripts policy is attached to the test role according to user-supplied evidence. The Lambda IAM user remains pending Carlos's exact resource information. No AWS resource was modified and no optional hardening work is submitted |
-| Jesús | Rolling update in Floci and reverse proxy design | CI builds and pushes images, but rolling update and dynamic proxy routing are not verified in this branch |
+| Emilio | Auto-scaler con umbrales, cooldown y drenado | Pendiente: `infra/controller/` no existe |
+| Jesús | Reverse proxy con ruteo dinámico | Pendiente: `infra/proxy/` no existe |
+| Johana | Prometheus y Grafana integrados | Implementados en `infra/monitoring/`: exporters propios, 8 alertas, datasource y dashboard aprovisionados; `promtool check config` y `check rules` ejecutados con éxito |
 
-## Included AWS evidence
+Dependencia: cuando controller y proxy expongan `/metrics`, se agregan sus targets en `prometheus/targets.d/`. No se activaron paneles con métricas inexistentes.
 
-- `docs/evidencia/AWS_IAM_Policy.png`: live policy creation.
-- `docs/evidencia/AWS_Budget_Alarm.png`: live budget configuration.
-- `docs/evidencia/2026-11-27-1440-aws-iam-budget.md`: limitations of the AWS evidence.
-- `docs/evidencia/aws-iam-simulation-evidence.json`: supporting CloudShell simulation evidence only; optional hardening cases are excluded from scoped completion.
-- `docs/evidencia/AWS_M2_IAM_Policy_Simulation.png`: baseline simulation screenshot; OCR-clean.
-- `docs/evidencia/2026-11-28-iam-test-principal.png`, `docs/evidencia/2026-11-28-iam-guardrail-attachment.png`, and `docs/evidencia/2026-11-28-iam-policy-attachment.png`: supporting attachment evidence; account identifiers redacted and OCR-clean.
-- `docs/evidencia/2026-11-28-budget-recipient-active.png`: recipient verification evidence; recipient token redacted and OCR-clean.
+## Milestone 4 · Prueba de carga final y capturas
 
-## Pending responsibilities
+| Responsable | Entrega esperada | Estado observable |
+|---|---|---|
+| Johana | Locust, chaos, capturas y PDF | Locust y chaos ejecutados en local: 14,076 peticiones, 0 fallos y 8 escenarios `ok`; capturas IAM/Budget obtenidas y redactadas; borrador del PDF actualizado; capturas de Floci y GHCR pendientes |
+| Emilio | Logs de creación y terminación de instancias de 5 a 10 minutos | Pendiente |
+| Jesús y Emilio | Capturas de Floci y GHCR | GHCR por logs obtenido; captura visual pendiente |
+| Carlos | API estable durante la carga | Pipeline en verde; carga real ejecutada sin fallos |
 
-- Floci dashboard evidence: pending from Emilio's environment.
-- GHCR Packages screenshot: pending from Jesús or Emilio.
-- Lambda IAM user: pending Carlos's exact SQS, S3, Lambda, and CloudWatch Logs resource information.
-- Delivered AWS Budget email evidence: pending.
-- Private key distribution confirmation: must be confirmed outside the repository.
-
-Tasks assigned to Emilio, Carlos, and Jesús remain their responsibilities and are not implemented here. No optional hardening rerun was performed and no hardening proposal is submitted.
+La correlación de evidencias se hará con `loadtest/results/fases.log` (timestamps de fases) y los logs boto3 del controller. Sin esos registros no se afirmará que hubo escalamiento.

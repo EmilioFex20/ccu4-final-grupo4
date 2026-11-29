@@ -1,129 +1,103 @@
-# Milestone 1 Report - Base and Pipeline
+# Reporte del Milestone 1 · Base y pipeline
 
-- Author: Johana, Site Reliability Engineer and Documentation
-- Date: 2026-11-29
-- Scope: completed Milestone 1 responsibilities assigned to Johana, plus Milestone 2 security/cost evidence relevant to the scoped delivery
-- Base: `origin/main` at `fb9b795`
+- Autor: Johana, Site Reliability Engineer y Documentación
+- Fecha: 2026-11-27
+- Estado: actualizado con evidencias reales de API/logs, ejecución local y capturas de IAM/Budget en AWS; pendientes las capturas visuales de Floci y GHCR, la adjunción de la política y la verificación de entrega del correo
 
-## 1. Introduction
+## 1. Introducción
 
-Milestone 1 establishes the CCU4-FINAL base: a cafeteria-ordering mini-PaaS that runs locally and can later grow toward AWS. This report covers only observable work and evidence in the clean scoped branch.
+El Milestone 1 establece la base del proyecto CCU4-FINAL: una mini-PaaS para un sistema de pedidos de cafetería que corre en local con Floci y puede crecer hacia AWS. El alcance de este reporte cubre lo que existe en el repositorio hasta el commit `55044eb` en `main` y las responsabilidades asignadas a Johana en el README.
 
-## 2. Project objective
+## 2. Objetivo del proyecto
 
-Build a hybrid auto-scaling platform where the cafeteria application serves normal traffic in local containers while AWS controls can limit instance type and monthly cost. The application is stateless and keeps menu/orders state in Postgres and Redis.
+Construir una plataforma híbrida autoescalable donde la aplicación de cafetería atienda tráfico normal en contenedores locales y, ante aumentos de carga, el controller cree instancias EC2 controladas por políticas estrictas de tipo y presupuesto. La aplicación debe ser stateless y conservar pedidos en Postgres y Redis.
 
-## 3. Architecture observed
+## 3. Arquitectura actual
 
-- `web`: static frontend served by unprivileged Nginx.
-- `api`: FastAPI with Postgres and Redis, exposing `/health`, `/menu`, `POST /orders`, and `/orders/{id}`.
-- `postgres`: PostgreSQL with initialized menu and order tables.
-- `redis`: menu cache with a 60-second TTL.
-- `infra/floci/`: local ECS-style task definitions and Compose metadata.
-- `.github/workflows/ci.yml`: validation, smoke test, and GHCR image publishing.
+- `web`: frontend estático servido por Nginx no privilegiado en el puerto 8080 del contenedor, publicado en `localhost:3000`.
+- `api`: FastAPI, consume Postgres y Redis, expone `/health`, `/menu`, `POST /orders` y `/orders/{id}`.
+- `postgres`: `postgres:16-alpine` con volumen `pgdata`; inicializa menú y tablas de pedidos desde `api/app/db.py`.
+- `redis`: `redis:7-alpine`, caché del menú con TTL de 60 segundos.
+- `infra/floci`: definiciones de tareas ECS para `postgres`, `redis`, `api`, `web`, una tarea de ejemplo `nginx` y un `compose.yaml` de Floci.
+- `.github/workflows/ci.yml`: validación de la API, smoke test del stack y publicación de imágenes en GHCR.
+- Aún no existen en el repositorio: `infra/controller`, `infra/proxy`, `infra/lambda`, ni los scripts boto3 de Emilio.
 
-## 4. Technologies
+El borrador del diagrama está en [`arquitectura.md`](arquitectura.md).
 
-Python, FastAPI, Uvicorn, psycopg 3, Redis-py, PostgreSQL, Redis, Nginx, Docker, Docker Compose, Floci, GitHub Actions, GHCR, AWS IAM, and AWS Budgets.
+## 4. Tecnologías utilizadas
 
-## 5. Responsibilities observed
+Python 3.13, FastAPI, Uvicorn, psycopg 3, Redis-py, PostgreSQL 16, Redis 7, Nginx, Docker y Docker Compose, Floci (ECS local), GitHub Actions, GHCR, AWS IAM y AWS Budgets (recursos creados y capturados en la cuenta gratuita), Prometheus y Grafana (fase 3 en adelante), Locust (fase 5).
 
-| Member | Main responsibilities | Observed status |
+## 5. Responsabilidades de los integrantes
+
+| Integrante | Responsabilidades principales | Estado observado en el repositorio |
 |---|---|---|
-| Emilio | Floci, AWS scripts, auto-scaler | Local platform definitions are present; visual Floci deployment evidence is pending |
-| Jesús | CI/CD, GHCR, rolling update, reverse proxy | CI/CD is complete; visual GHCR Packages evidence and later routing work are pending |
-| Carlos | API, frontend, Postgres, Redis, Dockerfiles, Lambda | API/frontend work is present and screenshot-evidenced; Lambda is pending |
-| Johana | Evidence, IAM/Budget controls, reports | Pipeline evidence, IAM/Budget evidence, reports, and redacted screenshots are included |
+| Emilio | Floci, scripts AWS con boto3 y auto-scaler | Archivos de Floci presentes; controller y scripts AWS aún no aparecen |
+| Jesús | CI/CD, GHCR, rolling update y reverse proxy | `ci.yml` presente y en verde; proxy aún no aparece |
+| Carlos | API, frontend, Postgres, Redis, Dockerfiles y Lambda | API, web y compose presentes; Lambda aún no aparece |
+| Johana | Prometheus, Grafana, Locust, chaos, IAM, Budget, reportes y PDF | IAM/Budget implementados y validados; monitoreo, carga y chaos ejecutados en local |
 
-## 6. Pipeline
+## 6. Descripción del pipeline
 
-`.github/workflows/ci.yml` runs on pushes and pull requests against `main`:
+`ci.yml` se dispara en `push` y `pull_request` contra `main`:
 
-1. `validate-api`: installs API dependencies, runs the allowed ruff checks, and runs tests when present.
-2. `smoke-test`: prepares local configuration, starts the stack, checks `/health` and the frontend, then removes the stack.
-3. `build-and-push`: builds `api` and `web`; on pushes to `main`, signs in to GHCR and publishes `latest` and `sha-<commit>` tags.
+1. `validate-api`: instala dependencias desde `api/requirements.txt`, ejecuta `ruff check . --select E9,F63,F7,F82` y `pytest` si existe carpeta `tests/`.
+2. `smoke-test`: copia `.env.example` a `.env`, levanta `docker compose up -d --build`, espera `GET /health`, verifica el frontend y baja el stack con `down -v`.
+3. `build-and-push`: construye `api` y `web` en matriz, y solo en push a `main` inicia sesión en GHCR y publica tags `latest` y `sha-<commit>`.
 
-Verified run: `45953227796`, completed successfully, 2026-11-27T06:39:14Z-06:40:34Z, with four successful checks. PR #3 also has a successful execution after the CI fix.
+Última ejecución verificada: run `45953227796`, `completed/success`, 2026-11-27T06:39:14Z–06:40:34Z. Los cuatro checks terminaron en `success`.
 
-## 7. GHCR
+## 7. Integración con GHCR
 
-Pipeline logs prove publication of the `api` and `web` images with `latest` and commit-specific tags. API listing was blocked by insufficient `read:packages` scope, so a visual Packages capture remains pending and is not claimed.
+Las imágenes se publican como:
 
-## 8. Floci
+- `ghcr.io/emiliofex20/ccu4-final-grupo4/api:latest` y `:sha-55044eb`
+- `ghcr.io/emiliofex20/ccu4-final-grupo4/web:latest` y `:sha-55044eb`
 
-Local Floci definitions are present. Johana did not execute or verify the Floci dashboard. Dashboard evidence must be supplied from Emilio's environment.
+Los manifiestos REALES publicados aparecen en los logs del run (digests `sha256:3c4b896e...` para api y `sha256:d80937cb...` para web). La API REST no permitió listar paquetes con el token de Johana (403 por scope `read:packages`), por lo que queda pendiente la captura visual de la pestaña Packages.
 
-## 9. IAM and Budget controls
+## 8. Despliegue en Floci
 
-The IAM guardrail denies non-micro instance types, missing instance type, unauthorized resize, and EC2 calls outside `us-east-1`. User-supplied evidence shows the policy created, the dedicated test principal used, and the Milestone 2 policy attached. A live `RunInstances` denial is not claimed.
+Existen `infra/floci/compose.yaml`, `deploy.bat` y los archivos `*-task.json` para `postgres`, `redis`, `api`, `web` y una tarea de prueba de Nginx. `api-task.json` apunta a la imagen `api:latest` de GHCR y usa `host.docker.internal` para Postgres y Redis.
 
-The budget template defines 1.00 USD monthly cost with `ACTUAL` thresholds at 50%, 80%, and 100%, and a `FORECASTED` threshold at 100%. The recipient was verified in the console, but delivered-alert evidence is pending. AWS Budgets notify; they do not stop charges.
+Johana **no ejecutó ni verificó** el despliegue en Floci: la evidencia del dashboard queda pendiente y debe aportarla Emilio. El stack local sí se levantó y verificó el 2026-11-27, con Prometheus, Grafana, Locust y chaos funcionando.
 
-## 10. Carlos screenshots
+## 9. Configuración de seguridad IAM
 
-Carlos provided eleven screenshots covering local API, frontend, persistence, and version-control work. They were extracted, local terminal prompt regions were redacted, and the resulting PNGs were OCR-checked. The unredacted source material is excluded; only the redacted PNGs below are submitted. Taskbar clocks are Pacific time; API `created_at` values are UTC.
+La política `infra/aws/iam-policy-micro-only.json` declara cuatro `Deny`:
 
-![API, PostgreSQL and Redis containers running after docker compose up --build](evidencia/carlos-fig01-docker-compose-api-postgres-redis.png)
+1. `ec2:RunInstances` con tipo distinto de `t2.micro`/`t3.micro`.
+2. `ec2:RunInstances` sin `ec2:InstanceType` explícito.
+3. `ec2:ModifyInstanceAttribute` hacia tipos no autorizados.
+4. Acciones EC2 fuera de `us-east-1`.
 
-**Figure C1.** API, PostgreSQL, and Redis containers running after `docker compose up --build`.
+Los `Allow` se limitan a la lectura necesaria para el controller más `RunInstances`, `CreateTags` y `TerminateInstances`. No se asume que las instancias micro sean gratuitas. La política sí se creó en la cuenta gratuita como `CCU4-RestrictEC2MicroInstances` (captura 14:40), pero **no se adjuntó a ningún principal** y no se probó una denegación en vivo. Detalle: `evidencia/2026-11-27-1440-aws-iam-budget.md`.
 
-![Health check with API, database and cache reporting ok](evidencia/carlos-fig02-api-health-check.png)
+## 10. Configuración del presupuesto
 
-**Figure C2.** `/health` reports the API, database, and cache as `ok`.
+`infra/aws/budget.json` define 1.00 USD mensual con notificaciones `ACTUAL` al 50/80/100 % y `FORECASTED` al 100 %, dirigidas al correo configurado en `AWS_BUDGET_EMAIL`. En AWS se creó `CCU4-Budget-1USD` (captura 14:47): 1.00 USD, periodo mensual, inicio `2026-11-01` y regla visible `Costo real > 100%`. El destinatario aparece en la consola, pero se ocultó en la copia pública y su verificación está pendiente; no hay evidencia de entrega. El presupuesto avisa, **no detiene costos**; la terminación de instancias depende del controller.
 
-![Menu returned by GET /menu](evidencia/carlos-fig03-menu-get-menu.png)
+## 11. Resultados verificables
 
-**Figure C3.** `GET /menu` returns five products, with Croissant marked unavailable.
+- `python infra/aws/verify.py` → `RESULTADO: OK` (2026-11-27 12:44 -08:00).
+- `python infra/aws/setup_iam.py` y `setup_budget.py` → modo simulación, sin llamadas a AWS.
+- Capturas reales de AWS: política creada 14:40 y presupuesto creado 14:47; revisadas y redactadas sin datos sensibles.
+- Pipeline: run `45953227796`, 4/4 checks en success; el PR #3 también tiene la ejecución `46075104127` en success tras el fix de CI.
+- GHCR: dos manifiestos publicados según logs del pipeline.
+- `docker compose -f docker-compose.yml config --quiet` → código 0.
 
-![Order 2 created with HTTP 201 before the API restart](evidencia/carlos-fig04-order-2-created-before-restart.png)
+## 12. Problemas encontrados
 
-**Figure C4.** Order #2 is created with HTTP 201 and a total of 150 before the API restart.
+1. Docker Desktop estuvo apagado al inicio: se inició y permitió levantar el stack, scrapear Prometheus y ejecutar Locust y chaos; detalle en `docs/evidencia/2026-11-27-1314-stack-monitoreo-carga-chaos.md`.
+2. Token de GitHub sin scope `read:packages`: no se pueden listar paquetes GHCR por API.
+3. No hay dashboard de Floci accesible desde este equipo; no se inventó evidencia.
+4. `docs/api.md` marca como pendiente confirmar si la API expondrá `/metrics`: la API actual solo expone los cuatro endpoints funcionales.
+5. Todavía no existen `infra/controller` ni `infra/proxy`, de modo que las métricas de escalamiento y ruteo no pueden instrumentarse todavía.
 
-![Only the API container restarted](evidencia/carlos-fig05-api-container-restart.png)
+## 13. Conclusiones
 
-**Figure C5.** Only the API container is restarted while PostgreSQL remains running.
+La base del proyecto existe y el pipeline está funcionando. Las responsabilidades de Johana de seguridad y control de gasto están creadas en AWS y documentadas con capturas reales, además de permanecer como código reproducible. Monitoreo, carga y resiliencia ya tienen evidencia real del stack local. Quedan pendientes la adjunción y prueba de la política, la verificación de entrega del correo, las capturas visuales que requieren entornos de otros integrantes y la correlación con el controller de Emilio.
 
-![Order 2 still available after the API restart](evidencia/carlos-fig06-order-2-after-restart.png)
+## 14. Evidencias disponibles y pendientes
 
-**Figure C6.** Order #2 is still available after the API restart.
-
-![All four services running](evidencia/carlos-fig07-four-services-running.png)
-
-**Figure C7.** All four services are running: web, API, PostgreSQL, and Redis.
-
-![Order 3 created from the frontend](evidencia/carlos-fig08-order-3-created-from-frontend.png)
-
-**Figure C8.** Order #3 is created from the frontend with a total of MXN 150.00.
-
-![Order 2 looked up after refreshing the frontend](evidencia/carlos-fig09-order-2-lookup-after-refresh.png)
-
-**Figure C9.** Order #2 is retrieved after refreshing the frontend.
-
-![Staged files reviewed with git status](evidencia/carlos-fig10-git-status-staged-files.png)
-
-**Figure C10.** Staged files are reviewed before the commit; the real `.env` file is not staged.
-
-![Commit and push of the feature branch](evidencia/carlos-fig11-commit-and-push.png)
-
-**Figure C11.** The `feature/app` branch is committed and pushed to the team repository.
-
-## 11. Validation and privacy
-
-- `python infra/aws/verify.py` prints four `[OK]` lines and `RESULT: OK`.
-- IAM and Budget setup scripts remain in simulation mode unless explicitly authorized.
-- All evidence PNGs were OCR-scanned after redaction: 32 images, zero sensitive findings.
-- No real `.env`, private key, AWS key, GitHub token, JWT, or private-key block is tracked.
-
-## 12. Pending
-
-- Floci dashboard evidence.
-- GHCR Packages visual capture.
-- Delivered AWS Budget email evidence.
-- Lambda IAM user, dependent on Carlos's exact AWS resource information.
-- Private key distribution confirmation outside the repository.
-
-## 13. Conclusion
-
-The base platform and pipeline are observable and green. Johana's IAM/Budget controls are documented with reproducible templates and redacted live evidence. Pending visual/environment-dependent items remain explicitly pending and are not claimed as complete.
-
-Evidence details are in [`docs/evidencia/README.md`](evidencia/README.md).
+Ver [`docs/evidencia/README.md`](evidencia/README.md). Disponibles: pipeline, GHCR por logs, herramientas/validación local, stack real, Grafana con datos, Locust, chaos y capturas de IAM/Budget en AWS. Pendientes: Floci, Packages visual, adjunción/prueba de la política, entrega del correo de alerta y correlación Locust ↔ AWS.
