@@ -25,12 +25,14 @@ Restricciones:
 - `DenyNonMicroInstanceTypes`: bloquea `ec2:RunInstances` si `ec2:InstanceType` no es `t2.micro` o `t3.micro`.
 - `DenyMissingInstanceType`: bloquea `ec2:RunInstances` si el tipo no se especifica (evita que el tipo por defecto de la AMI sea otro).
 - `DenyResizeToNonMicro`: bloquea `ec2:ModifyInstanceAttribute` hacia tipos no autorizados.
-- `DenyOtherRegions`: limita todas las acciones EC2 a `us-east-1`, la región usada por el despliegue local de Floci (`infra/floci/deploy.bat`).
+- `DenyOtherRegions`: limita todas las acciones EC2 a `us-east-2`, la región usada por el despliegue real de AWS. El despliegue local de Floci mantiene `us-east-1` en `infra/floci/deploy.bat`.
 - Permisos concedidos solo a `ec2:*`: lectura de instancias, imágenes, redes y grupos de seguridad, más `RunInstances`, `CreateTags` y `TerminateInstances`. No se conceden IAM, S3, Lambda ni `iam:PassRole`.
+- `AllowCreateTagsOnCreate`: autoriza el etiquetado durante `RunInstances` o `CreateSecurityGroup` mediante `ec2:CreateAction`; evita exigir `aws:ResourceTag/Project` antes de que exista el recurso.
+- `AllowCreateTagsOnProjectResources`: permite `CreateTags` sobre recursos existentes solo si ya tienen `Project=ccu4-final-grupo4` y la solicitud conserva esa etiqueta.
 
 ### Contrato con el auto-scaler de Emilio
 
-El controller debe llamar a `RunInstances` con el parámetro `InstanceType` explícito (`t2.micro` o `t3.micro`) y en `us-east-1`. Si el controller necesita otro tipo de instancia o región, debe coordinarse con Johana para actualizar la política; no se debe ampliar el permiso de forma unilateral. La política no adjunta perfiles de instancia: si el controller pasa un `IamInstanceProfile`, se requiere revisión adicional.
+El controller debe llamar a `RunInstances` con el parámetro `InstanceType` explícito (`t2.micro` o `t3.micro`) y en `us-east-2`. Si el controller necesita otro tipo de instancia o región, debe coordinarse con Johana para actualizar la política; no se debe ampliar el permiso de forma unilateral. La política no adjunta perfiles de instancia: si el controller pasa un `IamInstanceProfile`, se requiere revisión adicional.
 
 **No se asume que t2.micro o t3.micro sean gratuitas**: el free tier tiene límites de horas y de región, y el costo depende de la cuenta. El presupuesto es una alerta, no una garantía.
 

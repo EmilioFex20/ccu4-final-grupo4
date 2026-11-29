@@ -69,9 +69,15 @@ La política `infra/aws/iam-policy-micro-only.json` declara cuatro `Deny`:
 1. `ec2:RunInstances` con tipo distinto de `t2.micro`/`t3.micro`.
 2. `ec2:RunInstances` sin `ec2:InstanceType` explícito.
 3. `ec2:ModifyInstanceAttribute` hacia tipos no autorizados.
-4. Acciones EC2 fuera de `us-east-1`.
+4. Acciones EC2 fuera de `us-east-1` (configuración histórica del 2026-11-27; ver nota de migración más abajo).
 
 Los `Allow` se limitan a la lectura necesaria para el controller más `RunInstances`, `CreateTags` y `TerminateInstances`. No se asume que las instancias micro sean gratuitas. La política sí se creó en la cuenta gratuita como `CCU4-RestrictEC2MicroInstances` (captura 14:40), pero **no se adjuntó a ningún principal** y no se probó una denegación en vivo. Detalle: `evidencia/2026-11-27-1440-aws-iam-budget.md`.
+
+### Nota de migración regional (2026-11-29)
+
+La configuración actual de M1/M2 usa `us-east-2` en `infra/aws/aws_config.py`, `infra/aws/iam-policy.json` y `infra/aws/iam-policy-micro-only.json`. El cambio responde a la restricción confirmada de AWS Organizations SCP: `us-east-1` queda denegado explícitamente para la cuenta de pruebas, mientras que las lecturas EC2 y la VPC por defecto etiquetada `Project=ccu4-final-grupo4` están disponibles en `us-east-2`.
+
+Las simulaciones y capturas fechadas el 2026-11-27, incluido `docs/evidencia/aws-iam-simulation-evidence.json`, se conservan sin modificar como evidencia histórica ejecutada en `us-east-1`. No deben interpretarse como la configuración vigente ni como simulaciones realizadas en Ohio. El presupuesto (`infra/aws/setup_budget.py`, `infra/aws/verify.py`) y Floci (`infra/floci/deploy.bat`) permanecen en `us-east-1` por el endpoint del servicio Budgets y por el despliegue local, respectivamente.
 
 ## 10. Configuración del presupuesto
 

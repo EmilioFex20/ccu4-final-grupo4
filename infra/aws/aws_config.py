@@ -8,10 +8,12 @@ POLICY_FILE = BASE_DIR / "iam-policy-micro-only.json"
 FULL_POLICY_FILE = BASE_DIR / "iam-policy.json"
 BUDGET_FILE = BASE_DIR / "budget.json"
 ALLOWED_TYPES = ("t2.micro", "t3.micro")
-ALLOWED_REGION = "us-east-1"
+AWS_REGION = "us-east-2"
+ALLOWED_REGION = AWS_REGION
 PROJECT_TAG_KEY = "Project"
 PROJECT_TAG_VALUE = "ccu4-final-grupo4"
-M2_INSTANCE_ARN = "arn:aws:ec2:us-east-1:*:instance/*"
+M2_INSTANCE_ARN = f"arn:aws:ec2:{AWS_REGION}:*:instance/*"
+M2_VPC_ARN = f"arn:aws:ec2:{AWS_REGION}:*:vpc/*"
 EMAIL_PLACEHOLDER = "__AWS_BUDGET_EMAIL__"
 REQUIRED_ALLOW_ACTIONS = {
     "ec2:DescribeInstances",
@@ -227,7 +229,7 @@ def validate_milestone2_policy(document):
         ("ec2:RunInstances", "request", M2_INSTANCE_ARN),
         ("ec2:CreateTags", "request", None),
         ("ec2:CreateSecurityGroup", "request", None),
-        ("ec2:CreateSecurityGroup", "resource", "arn:aws:ec2:us-east-1:*:vpc/*"),
+        ("ec2:CreateSecurityGroup", "resource", M2_VPC_ARN),
         ("ec2:ModifyInstanceAttribute", "resource", M2_INSTANCE_ARN),
         ("ec2:TerminateInstances", "resource", M2_INSTANCE_ARN),
         ("ec2:AuthorizeSecurityGroupIngress", "resource", None),
@@ -241,6 +243,33 @@ def validate_milestone2_policy(document):
         checker = has_request_project_tag if tag_scope == "request" else has_resource_project_tag
         if not any(checker(statement) for statement in matches):
             errors.append(f"Falta la condición de etiqueta {PROJECT_TAG_KEY} para {action}")
+
+    create_tag_allows = [
+        statement for statement in allows
+        if "ec2:CreateTags" in statement_actions(statement)
+    ]
+    if not any(
+        has_request_project_tag(statement)
+        and set(condition_values(statement, "StringEquals", "ec2:CreateAction")) >= {"RunInstances", "CreateSecurityGroup"}
+        for statement in create_tag_allows
+    ):
+        errors.append("Falta un Allow de CreateTags con ec2:CreateAction para RunInstances y CreateSecurityGroup")
+    if not any(
+        has_request_project_tag(statement) and has_resource_project_tag(statement)
+        for statement in create_tag_allows
+    ):
+        errors.append("Falta un Allow de CreateTags para recursos existentes con Project en la petición y en el recurso")
+    for statement in create_tag_allows:
+        create_actions = set(condition_values(statement, "StringEquals", "ec2:CreateAction"))
+        tag_keys = set(condition_values(statement, "ForAllValues:StringEquals", "aws:TagKeys"))
+        if not tag_keys or not tag_keys <= {"Project", "Name"}:
+            errors.append("Todo Allow de CreateTags debe restringir aws:TagKeys a Project y Name")
+        if create_actions and not has_request_project_tag(statement):
+            errors.append("Todo Allow de CreateTags con ec2:CreateAction debe exigir aws:RequestTag/Project")
+        if not create_actions and not (
+            has_request_project_tag(statement) and has_resource_project_tag(statement)
+        ):
+            errors.append("Todo Allow de CreateTags sin ec2:CreateAction debe exigir Project en la petición y en el recurso")
 
     modify_allows = [
         statement for statement in allows
