@@ -139,3 +139,157 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  # 4) Rolling update en Floci (solo en push a main, en el runner de la máquina de Emilio)
+  #    Nunca corre en pull_request: el repo es público y el runner es self-hosted.
+  #    Mientras la variable del repo FLOCI_RUNNER_READY no sea 'true', el job aparece como omitido.
+  deploy-floci:
+    runs-on: [self-hosted, windows]
+    needs: build-and-push
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.FLOCI_RUNNER_READY == 'true'
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    env:
+      # Credenciales falsas de Floci (emulador local). NO son llaves de AWS.
+      AWS_ENDPOINT_URL: http://localhost:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1 # igual que infra/floci/deploy.bat
+      CLUSTER: cafeteria
+      IMAGE_PREFIX: ghcr.io/emiliofex20/ccu4-final-grupo4
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Verificar que Floci responde
+        run: |
+          $status = aws ecs describe-clusters --clusters $env:CLUSTER --cli-connect-timeout 5 --query "clusters[0].status" --output text
+          if ($LASTEXITCODE -ne 0 -or "$status" -ne "ACTIVE") {
+            Write-Host "::error::Floci no responde en $env:AWS_ENDPOINT_URL o el cluster '$env:CLUSTER' no existe (respuesta: '$status'). Levanta Floci con 'docker compose -f infra/floci/compose.yaml up -d' y 'infra\floci\deploy.bat'."
+            exit 1
+          }
+          $names = aws ecs describe-services --cluster $env:CLUSTER --services api web --query "services[?status=='ACTIVE'].serviceName" --output text
+          if ($LASTEXITCODE -ne 0 -or "$names" -notmatch "api" -or "$names" -notmatch "web") {
+            Write-Host "::error::No existen los services api y web en el cluster $env:CLUSTER (encontrados: '$names'). Corre infra\floci\deploy.bat."
+            exit 1
+          }
+          Write-Host "Floci OK: cluster $env:CLUSTER $status, services: $names"
+
+      - name: Descargar imagenes nuevas de GHCR
+        run: |
+          foreach ($svc in "api", "web") {
+            $img = "$env:IMAGE_PREFIX/${svc}:latest"
+            docker pull $img
+            if ($LASTEXITCODE -ne 0) { Write-Host "::error::No se pudo descargar $img (el paquete de GHCR debe ser publico)"; exit 1 }
+            $labels = docker image inspect $img --format "{{json .Config.Labels}}" | ConvertFrom-Json
+            $rev = $labels.'org.opencontainers.image.revision'
+            Write-Host "$img -> commit $rev"
+            if ($rev -ne $env:GITHUB_SHA) { Write-Host "::warning::$img es del commit $rev, no de $env:GITHUB_SHA" }
+          }
+
+      - name: Tareas antes del deploy
+        id: antes
+        run: |
+          # Funcion compartida con el paso "Tareas despues del deploy"
+          @'
+          function Get-FlociTasks([string]$service) {
+            $arns = aws ecs list-tasks --cluster $env:CLUSTER --service-name $service --query "taskArns" --output text
+            if ($LASTEXITCODE -ne 0) { throw "list-tasks fallo para $service" }
+            if (-not $arns -or "$arns" -eq "None") { return @() }
+            $json = aws ecs describe-tasks --cluster $env:CLUSTER --tasks ("$arns" -split "\s+") --output json
+            if ($LASTEXITCODE -ne 0) { throw "describe-tasks fallo para $service" }
+            ($json -join "`n" | ConvertFrom-Json).tasks | ForEach-Object {
+              [pscustomobject]@{
+                Service = $service
+                TaskId  = ($_.taskArn -split "/")[-1]
+                Status  = $_.lastStatus
+                Started = $_.startedAt
+                TaskDef = ($_.taskDefinitionArn -split "/")[-1]
+              }
+            }
+          }
+          '@ | Set-Content "$env:RUNNER_TEMP\floci-tasks.ps1"
+          . "$env:RUNNER_TEMP\floci-tasks.ps1"
+
+          Write-Host "=== Tareas ANTES del deploy ($(Get-Date -Format o)) ==="
+          $antes = @(Get-FlociTasks api) + @(Get-FlociTasks web)
+          $antes | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
+          ConvertTo-Json @($antes) | Set-Content "$env:RUNNER_TEMP\tasks-antes.json"
+          docker ps --filter "publish=8000" --filter "publish=3000" --format "table {{.ID}}\t{{.Image}}\t{{.CreatedAt}}\t{{.Names}}"
+
+      - name: Forzar nuevo deployment de api y web
+        # Las task definitions usan hostPort fijo (8000 y 3000) en un solo host, asi que la
+        # tarea nueva no puede arrancar mientras la vieja tiene el puerto. Con
+        # maximumPercent=100 y minimumHealthyPercent=0, ECS primero detiene la vieja y luego
+        # arranca la nueva (hay un corte breve, pero el deployment no se atora).
+        run: |
+          foreach ($svc in "api", "web") {
+            aws ecs update-service --cluster $env:CLUSTER --service $svc --force-new-deployment --deployment-configuration "maximumPercent=100,minimumHealthyPercent=0" --query "service.[serviceName,desiredCount,length(deployments)]" --output text
+            if ($LASTEXITCODE -ne 0) { Write-Host "::error::update-service fallo para $svc"; exit 1 }
+          }
+
+      - name: Esperar a que los services queden estables
+        run: |
+          $services = "api", "web"
+          # aws ecs wait revisa cada 15 s, maximo 40 intentos (10 min)
+          aws ecs wait services-stable --cluster $env:CLUSTER --services $services
+          if ($LASTEXITCODE -eq 0) { Write-Host "Services estables (aws ecs wait services-stable)"; exit 0 }
+
+          Write-Host "::warning::aws ecs wait services-stable no funciono (codigo $LASTEXITCODE). Se revisa a mano con describe-services."
+          $limite = (Get-Date).AddMinutes(5)
+          while ((Get-Date) -lt $limite) {
+            $json = aws ecs describe-services --cluster $env:CLUSTER --services $services --output json
+            if ($LASTEXITCODE -eq 0) {
+              $svcs = @(($json -join "`n" | ConvertFrom-Json).services)
+              $estable = ($svcs.Count -eq 2)
+              foreach ($s in $svcs) {
+                $n = if ($s.deployments) { @($s.deployments).Count } else { 0 }
+                Write-Host ("{0}: running={1} desired={2} deployments={3}" -f $s.serviceName, $s.runningCount, $s.desiredCount, $n)
+                # Floci puede no llenar "deployments": se acepta 0 o 1
+                if ($s.runningCount -ne $s.desiredCount -or $n -gt 1) { $estable = $false }
+              }
+              if ($estable) { Write-Host "Services estables (describe-services)"; exit 0 }
+            }
+            Start-Sleep -Seconds 10
+          }
+          Write-Host "::error::api y web no quedaron estables en el tiempo limite"
+          exit 1
+
+      - name: Revisar /health de la API
+        run: |
+          $limite = (Get-Date).AddMinutes(2)
+          while ((Get-Date) -lt $limite) {
+            try {
+              $r = Invoke-WebRequest -Uri "http://localhost:8000/health" -UseBasicParsing -TimeoutSec 5
+              Write-Host "API OK ($($r.StatusCode)): $($r.Content)"
+              $w = Invoke-WebRequest -Uri "http://localhost:3000" -UseBasicParsing -TimeoutSec 5
+              Write-Host "Web OK ($($w.StatusCode))"
+              exit 0
+            } catch {
+              Write-Host "Todavia no responde: $($_.Exception.Message)"
+            }
+            Start-Sleep -Seconds 5
+          }
+          Write-Host "::error::La API no respondio 200 en /health (o el web no respondio en :3000) despues del deploy"
+          exit 1
+
+      - name: Tareas despues del deploy
+        if: always() && steps.antes.outcome == 'success'
+        run: |
+          . "$env:RUNNER_TEMP\floci-tasks.ps1"
+          $antes = @(Get-Content "$env:RUNNER_TEMP\tasks-antes.json" -Raw | ConvertFrom-Json)
+          Write-Host "=== Tareas DESPUES del deploy ($(Get-Date -Format o)) ==="
+          $despues = @(Get-FlociTasks api) + @(Get-FlociTasks web)
+          $despues | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
+          docker ps --filter "publish=8000" --filter "publish=3000" --format "table {{.ID}}\t{{.Image}}\t{{.CreatedAt}}\t{{.Names}}"
+
+          $sinCambio = @()
+          foreach ($svc in "api", "web") {
+            $idsAntes = @($antes | Where-Object Service -eq $svc | ForEach-Object TaskId)
+            $nuevas = @($despues | Where-Object { $_.Service -eq $svc -and $idsAntes -notcontains $_.TaskId })
+            $viejas = @($idsAntes | Where-Object { ($despues | ForEach-Object TaskId) -notcontains $_ })
+            Write-Host "${svc}: reemplazadas [$($viejas -join ', ')] -> nuevas [$(($nuevas | ForEach-Object TaskId) -join ', ')]"
+            if ($nuevas.Count -eq 0) { $sinCambio += $svc }
+          }
+          if ($sinCambio.Count -gt 0) { Write-Host "::error::No aparecieron tareas nuevas en: $($sinCambio -join ', ')"; exit 1 }
