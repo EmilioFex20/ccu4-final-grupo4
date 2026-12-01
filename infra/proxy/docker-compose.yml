@@ -1,0 +1,17 @@
+# Reverse proxy de la API. En la máquina de Emilio corre junto a Floci:
+#   docker compose -f infra/proxy/docker-compose.yml up -d
+name: ccu4-proxy
+
+services:
+  traefik:
+    image: traefik:v3.7.20
+    ports:
+      - "8088:8088"             # API detrás del proxy (lo que usan el navegador y Locust)
+      - "8082:8082"             # métricas de Prometheus
+      - "127.0.0.1:8089:8080"   # dashboard y API de Traefik, solo desde esta máquina
+    volumes:
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      # Se monta la CARPETA, no el archivo: os.replace cambia el inodo y un
+      # bind mount de un solo archivo seguiría viendo la versión vieja.
+      - ./dynamic:/etc/traefik/dynamic:ro
+    restart: unless-stopped

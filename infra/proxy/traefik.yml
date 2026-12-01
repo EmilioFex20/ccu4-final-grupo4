@@ -1,0 +1,32 @@
+# Configuración estática de Traefik: se lee una sola vez al arrancar.
+# Lo que cambia en caliente (nodos de AWS) vive en dynamic/.
+
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+
+entryPoints:
+  web:              # tráfico de la API: el navegador y Locust llaman aquí
+    address: ":8088"
+  metrics:          # solo métricas de Prometheus, separado del tráfico
+    address: ":8082"
+
+providers:
+  file:
+    directory: /etc/traefik/dynamic   # local.yml + aws-nodes.yml
+    watch: true
+
+api:
+  dashboard: true
+  insecure: true    # dashboard y API en :8080; el compose lo publica solo en 127.0.0.1
+
+metrics:
+  prometheus:
+    entryPoint: metrics
+    addRoutersLabels: true
+    addServicesLabels: true
+
+log:
+  level: INFO
+
+accessLog: {}       # una línea por petición en stdout (incluye a qué servidor fue)
