@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, StrictInt, StringConstraints
 from starlette.exceptions import HTTPException
 from typing_extensions import Annotated
 
+from . import receipts
 from .cache import client as cache
 from .db import init_db, pool
 
@@ -144,15 +145,20 @@ def fetch_order(conn, order_id: int):
     }
 
 
+def fetch_created_at(conn, order_id: int):
+    return conn.execute("SELECT created_at FROM orders WHERE id = %s", (order_id,)).fetchone()["created_at"]
+
+
 @app.post("/orders", status_code=201)
 def create_order(body: OrderIn):
     # One transaction: the whole order is saved, or nothing is.
     with pool.connection() as conn:
         ids = list({item.item_id for item in body.items})
         rows = conn.execute(
-            "SELECT id, price FROM menu_items WHERE available AND id = ANY(%s)", (ids,)
+            "SELECT id, name, price FROM menu_items WHERE available AND id = ANY(%s)", (ids,)
         ).fetchall()
         prices = {row["id"]: row["price"] for row in rows}
+        names = {row["id"]: row["name"] for row in rows}
 
         for item in body.items:
             if item.item_id not in prices:
@@ -172,8 +178,26 @@ def create_order(body: OrderIn):
                 (order_id, position, item.item_id, item.quantity),
             )
         order = fetch_order(conn, order_id)
+        created_at = fetch_created_at(conn, order_id)
 
-    # Phase 2: publish the "order created" event for the receipt Lambda here.
+    # Sent after the transaction, so the Lambda never sees an order that wasn't saved.
+    # The message carries everything: the Lambda can't reach the local database.
+    receipts.publish_order({
+        "order_id": order_id,
+        "customer_name": order["customer_name"],
+        "created_at": order["created_at"],
+        "items": [
+            {
+                "item_id": item.item_id,
+                "name": names[item.item_id],
+                "quantity": item.quantity,
+                "unit_price": str(prices[item.item_id]),
+            }
+            for item in body.items
+        ],
+        "total": str(total),
+        "receipt_key": receipts.receipt_key(order_id, created_at),
+    })
     return order
 
 
@@ -181,6 +205,12 @@ def create_order(body: OrderIn):
 def get_order(order_id: int):
     with pool.connection() as conn:
         order = fetch_order(conn, order_id)
+        created_at = fetch_created_at(conn, order_id) if order else None
     if order is None:
         raise ApiError(404, "ORDER_NOT_FOUND", f"No existe un pedido con id {order_id}")
+
+    # S3 is the source of truth for receipts (checked outside the DB connection).
+    url = receipts.find_receipt(receipts.receipt_key(order_id, created_at))
+    if url:
+        order.update(receipt_status="generated", receipt_url=url)
     return order

@@ -139,8 +139,29 @@ Consulta un pedido por su id.
 
 ---
 
+## Recibos (Fase 2)
+
+Después de guardar el pedido, `POST /orders` manda este mensaje a la cola SQS `ccu4-orders`:
+
+```json
+{
+  "order_id": 42,
+  "customer_name": "Ana",
+  "created_at": "2026-12-01T12:00:00Z",
+  "items": [{ "item_id": 1, "name": "Americano", "quantity": 2, "unit_price": "45.00" }],
+  "total": "90.00",
+  "receipt_key": "receipts/order-42-20261201T120000123456Z.txt"
+}
+```
+
+- La Lambda `ccu4-receipts` guarda el recibo en S3 con el nombre `receipt_key`. No escribe en Postgres.
+- `GET /orders/{id}` revisa en S3 si ese archivo existe. Si existe, regresa `receipt_status: "generated"` y en `receipt_url` un enlace firmado que expira en 1 hora (o antes, si expiran las credenciales).
+- Si falla el envío a SQS, el pedido se guarda igual, el error queda en los logs de la API y el recibo se queda en `pending` (no hay reintento posterior).
+- Sin `RECEIPTS_QUEUE_URL` o `RECEIPTS_BUCKET`, la API funciona sin AWS.
+
+---
+
 ## Pendientes para fases siguientes
 
-- **Fase 2:** definir el formato del evento que recibe la Lambda (cola SQS o archivo en S3) y cómo actualiza `receipt_status` y `receipt_url`.
 - **Fase 3:** agregar un endpoint que consuma CPU a propósito durante la prueba de carga, para que el controller tenga una métrica clara para escalar. Ejemplo: `POST /orders/quote`, que calcula un presupuesto con un cálculo pesado.
 - **Fase 3:** confirmar con Johana si la API expone un endpoint `/metrics` para Prometheus.
