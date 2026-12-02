@@ -1,4 +1,4 @@
-# CCU4-FINAL · PaaS híbrido autoescalable · Grupo 4
+# CCU4-FINAL · PaaS híbrido autoescalable · Grupo 3
 
 Proyecto final de Cloud Computing (CETYS). Construimos una mini-PaaS que corre en local con **Floci** y, cuando sube el tráfico, crece sola hacia **AWS**. Cuando el tráfico baja, termina esos recursos de forma automática.
 
@@ -20,7 +20,7 @@ La aplicación de ejemplo es un **sistema de pedidos para una cafetería**: los 
 ## Estructura del proyecto
 
 ```
-ccu4-final-grupo4/
+ccu4-final-grupo4/        # el nombre del repo se queda así (lo usa la etiqueta Project de AWS)
 ├── .github/
 │   └── workflows/
 │       └── ci.yml          # Pipeline: validación, prueba de humo, build y push a GHCR  → Jesús
@@ -126,6 +126,31 @@ python infra/aws/aws_nodes.py terminate
 
 El `set AWS_ENDPOINT_URL=` vacío es obligatorio si antes usaste Floci en esa terminal. Si no, el script le habla a Floci y no a AWS.
 
+### Nodos híbridos y controller
+
+Para que los nodos de AWS se conecten a Postgres y Redis locales por Tailscale, crea `infra\aws\env.local.bat` (está en el `.gitignore`; **nunca se sube**):
+
+```bat
+set AWS_ENDPOINT_URL=
+set "AWS_REGION=us-east-2"
+set "AWS_ACCESS_KEY_ID=..."
+set "AWS_SECRET_ACCESS_KEY=..."
+set "TS_AUTHKEY=tskey-auth-..."
+set "LOCAL_TAILNET_IP=100.x.x.x"
+set "DB_USER=..."
+set "DB_PASSWORD=..."
+set "DB_NAME=..."
+```
+
+> **Importante: `DB_USER`, `DB_PASSWORD` y `DB_NAME` deben coincidir exactamente con `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB` de `infra/floci/postgres-task.json`** (y con el `DATABASE_URL` de `api-task.json`). Si no coinciden, el nodo de AWS llega a Postgres por Tailscale pero falla con `password authentication failed`, su `/health` nunca da 200 y el controller lo termina a los 5 minutos. El script trae valores por defecto (`cafe` / `cafeteria`) que **no** coinciden con las task definitions, así que **siempre define `DB_USER` y `DB_NAME`** en `env.local.bat`. Si cambias el usuario o el password de Postgres en Floci, actualiza también `env.local.bat`.
+
+Requisitos en la máquina local: Tailscale instalado y con sesión iniciada (`tailscale ip -4` da tu `LOCAL_TAILNET_IP`), y una regla de firewall que deje entrar a los puertos 5432 y 6379 solo desde la red de Tailscale (`100.64.0.0/10`).
+
+```cmd
+call infra\aws\env.local.bat
+python infra\controller\controller.py
+```
+
 ---
 
 ## Milestone 1 (25%): base y pipeline ✅
@@ -167,10 +192,10 @@ El `set AWS_ENDPOINT_URL=` vacío es obligatorio si antes usaste Floci en esa te
   - [ ] Guardar la policy en `infra/aws/iam-policy.json`
   - [ ] Capturas en `docs/evidencia/` y reporte del Milestone 2
 - **Emilio**
-  - [ ] Probar `infra/aws/aws_nodes.py` en AWS: crear un nodo t3.micro, obtener su IP y terminarlo
-  - [ ] Captura de la terminal con las horas de creación y terminación
-  - [ ] Confirmar con `list` que no queda ningún nodo vivo
-  - [ ] Decidir cómo se conectan los nodos de AWS con Postgres y Redis locales (propuesta: VPN con Tailscale), para el Milestone 3
+  - [x] Probar `infra/aws/aws_nodes.py` en AWS: crear un nodo t3.micro, obtener su IP y terminarlo
+  - [x] Captura de la terminal con las horas de creación y terminación
+  - [x] Confirmar con `list` que no queda ningún nodo vivo
+  - [x] Decidir cómo se conectan los nodos de AWS con Postgres y Redis locales (decidido: Tailscale), para el Milestone 3
 - **Carlos**
   - [ ] Cola SQS y bucket S3 para los recibos
   - [ ] Lambda en `infra/lambda/` que lee la cola, genera el recibo y lo guarda en S3
@@ -185,15 +210,137 @@ El `set AWS_ENDPOINT_URL=` vacío es obligatorio si antes usaste Floci en esa te
 
 ---
 
+## Milestone 3 (75%): el controller ("The Brain")
+
+**Qué piden:**
+1. El controller lee telemetría (peticiones, CPU) y, al pasar el umbral, llama a los scripts de AWS para crear nodos.
+2. El load balancer agrega los nodos nuevos a su pool sin cortar conexiones.
+3. Evidencia: capturas de Grafana/Prometheus y de la tabla de ruteo del proxy actualizándose.
+
+**Estado:** el controller, el proxy y la conexión híbrida ya funcionan (prueba del 2 de diciembre: scale-out a 2 nodos y scale-in a 0). Falta conectar el monitoreo al despliegue de Floci y tomar las capturas.
+
+- **Emilio**
+  - [x] `infra/controller/controller.py`: lee las peticiones/s de Traefik; scale-out > 30 rps, scale-in < 10 rps, 3 lecturas seguidas, cooldown de 120 s, drenado de 30 s
+  - [x] Conexión híbrida con Tailscale: los nodos de AWS usan Postgres y Redis locales
+  - [x] Plan B del proxy (`proxy_config_server.py`): en Windows Traefik no detectaba cambios de archivo
+  - [x] El frontend de Floci usa el proxy (`API_URL=http://localhost:8088`)
+  - [ ] PR `feat/controller` fusionado
+- **Johana**
+  - [ ] Conectar el monitoreo al despliegue de Floci (hoy apunta al stack de docker compose):
+    - `app_exporter`: `PROBE_TARGETS=health=http://host.docker.internal:8088/health,menu=http://host.docker.internal:8088/menu`
+    - Quitar la dependencia de la red `ccu4-final-grupo4_default` (no existe si solo corre Floci) y usar `host.docker.internal`
+    - `targets.d/reverse-proxy.json`: `[{"targets": ["host.docker.internal:8082"], "labels": {"component": "traefik"}}]`
+    - `targets.d/controller.json`: `[{"targets": ["host.docker.internal:9103"], "labels": {"component": "controller"}}]`
+  - [ ] Paneles en Grafana: peticiones/s del proxy (`sum(rate(traefik_entrypoint_requests_total{entrypoint="web"}[1m]))`), nodos de AWS (`ccu4_controller_aws_nodes`), servidores del pool sanos (`traefik_service_server_up`) y latencia
+  - [ ] Capturas de Grafana durante una corrida con scale-out y scale-in
+- **Jesús**
+  - [ ] **Revisar el rolling update.** El 2 de diciembre, al cambiar el `API_URL` del web, `aws ecs update-service --force-new-deployment` registró la revisión nueva pero **Floci no reemplazó el contenedor** (siguió el de hace 2 horas). Solo funcionó borrando y volviendo a crear el servicio:
+    ```cmd
+    aws ecs delete-service --cluster cafeteria --service web --force
+    aws ecs create-service --cluster cafeteria --service-name web --task-definition cafeteria-web --desired-count 1
+    ```
+    El job `deploy-floci` usa `update-service`, así que probablemente tampoco reemplaza nada. Ajustarlo para que borre y recree los servicios `api` y `web` (antes de recrear, el contenedor viejo debe haberse ido para liberar el puerto), o documentar la limitación en el reporte. La Actividad 1.3 pide el rolling update
+  - [x] Plan B del proxy activado por Emilio: en Windows, Traefik **no detectaba** los cambios de `dynamic/aws-nodes.yml` (Docker Desktop no avisa de cambios en archivos montados). Se agregó el HTTP provider en `traefik.yml` y `infra/proxy/proxy_config_server.py`, que entrega la lista de nodos en `:8090/aws-nodes`; Traefik la consulta cada 5 s. `proxy_nodes.py` no cambió. El pool activo ahora se llama `api-pool-http@http` (prioridad 200)
+  - [ ] Captura del dashboard de Traefik (`http://127.0.0.1:8089/dashboard/`) con `api-pool-http@http` mostrando un nodo de AWS en el pool, y de la respuesta de `http://127.0.0.1:8089/api/http/services`
+  - [ ] Sección del reporte sobre el proxy, incluyendo por qué se usó el plan B
+- **Carlos**
+  - [ ] Captura de los logs de la Lambda en CloudWatch tras crear un pedido (task 5)
+  - [ ] Opcional para la demo: recibos desde Floci. La API necesita `RECEIPTS_QUEUE_URL`, `RECEIPTS_BUCKET` y llaves mínimas sin subirlas al repo (por ejemplo, que `deploy.bat` las tome de variables de la terminal)
+
+---
+
+## Milestone 4 (100%): prueba de carga, resiliencia y documentación
+
+**Qué piden:**
+1. Burst test: un pico de tráfico hace que el controller cree nodos en AWS y actualice el proxy solo.
+2. Scale-in test: al parar el tráfico, el controller termina los nodos.
+3. Evidencia: gráficas de Locust alineadas con las horas de creación y terminación en AWS, y captura de la Budget Alarm.
+4. El PDF final `CCU4-FinalProject-3.pdf` (en inglés), de 13 a 21 páginas sin la portada, con las 7 secciones, el post-mortem y el diagrama de topología. La presentación va al final del mismo PDF.
+
+**Corrida de referencia (2 de diciembre, hora UTC):**
+
+| Hora | Evento |
+|---|---|
+| 08:03:40 | Empieza Locust (hacia el proxy, `localhost:8088`) |
+| 08:04:45 | SCALE_OUT (77 rps) |
+| 08:06:30 | Nodo 1 en el proxy |
+| 08:08:30 | SCALE_OUT (63 rps) |
+| 08:10:15 | Nodo 2 en el proxy |
+| 08:12:25 → 08:13:27 | SCALE_IN: nodo 2 drenado y terminado |
+| 08:15:28 → 08:16:30 | SCALE_IN: nodo 1 drenado y terminado |
+
+Locust: 33,825 peticiones, 21 fallos (0.06%), mediana 35 ms, p95 1.3 s. Archivos: `infra/controller/events.csv` y `loadtest/results/locust-20261202-000340*`.
+
+### Plan del miércoles 2 de diciembre
+
+| Hora | Qué | Quién |
+|---|---|---|
+| Antes de las 3PM | Grafana conectado al despliegue de Floci (ver Milestone 3) | Johana |
+| 3PM | **Corrida de evidencia** (todos conectados): Emilio corre el controller y Locust; cada quien toma sus capturas (tabla de abajo) | Todos |
+| 6PM | Cada quien entrega su sección del reporte, en inglés, a Johana | Todos |
+| 6PM – 9PM | Integrar el PDF y las diapositivas | Johana y Carlos |
+| 9PM – 10:30PM | Revisión final | Emilio |
+| Antes de las 11PM | Entrega de `CCU4-FinalProject-3.pdf` | Johana |
+
+### Capturas de la corrida de evidencia
+
+Con `-DurationSustained 240` para que ningún nodo pase de 10 minutos. Todas con la hora visible.
+
+| Captura | Quién |
+|---|---|
+| Terminal del controller con `SCALE_OUT`, `ADDED`, `SCALE_IN` y `TERMINATED` | Emilio |
+| `python infra\aws\aws_nodes.py list` con los nodos vivos y al final sin nodos | Emilio |
+| Grafana: peticiones/s, nodos de AWS y servidores sanos del pool durante el pico y la bajada | Johana |
+| Consola de EC2 (us-east-2) con las instancias creándose y terminando (tapar el número de cuenta) | Johana |
+| Dashboard de Traefik con `api-pool-http@http` mostrando los nodos de AWS, y luego sin ellos | Jesús |
+| Frontend haciendo un pedido durante el pico (F12 → Network, peticiones a `localhost:8088`) | Carlos |
+
+### Secciones del reporte (en inglés)
+
+| # | Sección | Páginas | Quién | Qué lleva |
+|---|---|---|---|---|
+| 1 | Cover | 1 | Johana | Curso, CCU4-FINAL, título, nombres completos, matrículas, profesor y fecha |
+| 2 | Executive Summary & Topology | 2-3 | Emilio (resumen) y Johana (diagrama) | Visión general y decisiones de arquitectura. **Diagrama corregido** en tres zonas (GitHub, local/Floci y AWS), con el proxy como entrada, el túnel de Tailscale, el controller, el monitoreo y Lambda/SQS/S3 |
+| 3 | Phase 1: Baseline & CI/CD | 3-4 | Carlos (app) y Jesús (CI/CD) | Microservicios stateless, Docker, pipeline, GHCR y rolling update. Capturas del pipeline, del registry y del dashboard de Floci |
+| 4 | Phase 2: AWS APIs & Serverless | 2-3 | Emilio (scripts) y Carlos (Lambda) | `aws_nodes.py`, IAM que rechaza t3.small, y la Lambda con SQS y S3. Capturas de la terminal y de los logs de CloudWatch |
+| 5 | Phase 3: Scaling Algorithm & Telemetry | 3-4 | Emilio (controller), Jesús (proxy) y Johana (monitoreo) | Umbrales, lecturas seguidas, cooldown y drenado, con **fragmentos de código del control loop**; conexión híbrida; proxy y plan B; capturas de Grafana y de la tabla de ruteo |
+| 6 | Phase 4: Load Testing & Cost Management | 2-4 | Johana | **Gráfica de Locust con líneas verticales en las horas de `events.csv`**, captura de la Budget Alarm, chaos test y costo de la prueba |
+| 7 | Technical Post-Mortem & References | 2-3 | Emilio, con 3 o 4 notas de cada quien | Latencia híbrida, retrasos del ruteo dinámico y manejo de estado. Referencias en APA 7: cada quien agrega las fuentes que usó (documentación de Traefik, AWS, Tailscale, Locust, Prometheus, etc.) |
+| — | Presentación (al final del PDF) | 10-12 diapositivas | Carlos, con 1 o 2 diapositivas de cada quien | Problema, arquitectura, una por fase, resultados de la prueba y cierre con la demo |
+
+**Puntos del post-mortem que ya salieron:**
+- Latencia híbrida: ~64 ms de ida y vuelta Ohio–Mexicali por consulta a la base de datos; la mediana fue 35 ms, pero desde el p75 sube a cientos de ms.
+- Estado: la Lambda y los nodos de AWS no pueden llegar a la base de datos local; se resolvió con S3 para los recibos y Tailscale para los nodos.
+- Ruteo dinámico: Traefik no detectaba cambios de archivo en Windows; se pasó a consultar la config por HTTP cada 5 s (hasta 5 s de retraso al agregar o quitar un nodo).
+- Métrica de escalado: con usuarios fijos en Locust, más nodos no suben las peticiones/s, por eso se creó un segundo nodo; una métrica por nodo o por latencia sería mejor.
+- Arranque de un nodo: ~1.5 min hasta estar sano.
+- Floci pierde su estado al reiniciarse y `update-service` no reemplaza tareas.
+- Región: us-east-1 bloqueada por AWS Organizations; se usó us-east-2.
+
+---
+
+## Demo (viernes 4 de diciembre, 4PM)
+
+Orden para levantar todo en la máquina de Emilio:
+1. Docker Desktop abierto
+2. `docker compose -f infra/floci/compose.yaml up -d` y, si Floci se reinició, `infra\floci\deploy.bat`
+3. `docker compose -f infra/proxy/docker-compose.yml up -d`
+4. Terminal 1: `python infra\proxy\proxy_config_server.py`
+5. Verificar: `curl http://localhost:8000/health` y `curl http://localhost:8088/health`
+6. Terminal 2: `call infra\aws\env.local.bat` (no está en el repo; los datos de Postgres deben coincidir con `postgres-task.json`) y `python infra\controller\controller.py`
+7. Terminal 3 (PowerShell): `.\loadtest\run_loadtest.ps1 -TargetHost http://localhost:8088 -DurationSustained 240 -DurationRecovery 300`
+8. Mostrar en vivo: Grafana, el dashboard de Traefik y la consola de EC2 en us-east-2
+9. Al final: `python infra\aws\aws_nodes.py list` debe decir que no hay nodos activos
+
 ## Fechas
 
 | Fecha | Meta |
 |---|---|
 | Vie 27 nov | ✅ Milestone 1: app en Floci y pipeline en verde |
-| Sáb 28 – Dom 29 nov | Milestone 2: scripts de AWS y Lambda |
-| Lun 30 nov | Milestone 3: controller, monitoreo y proxy integrados |
-| Mar 1 dic | Prueba de carga final y capturas |
-| **Mié 2 dic, 11PM** | **Entrega del PDF** `CCU4-FinalProject-4.pdf` |
+| Sáb 28 – Dom 29 nov | ✅ Milestone 2: scripts de AWS y Lambda |
+| Lun 30 nov – Mar 1 dic | Milestone 3: controller y proxy ✅ (falta monitoreo conectado a Floci) |
+| Mié 2 dic, 3PM | Corrida de evidencia y capturas |
+| **Mié 2 dic, 11PM** | **Entrega del PDF** `CCU4-FinalProject-3.pdf` |
 | **Vie 4 dic, 4PM** | **Presentación y demo en vivo por Zoom** (cámaras prendidas) |
 
 ---

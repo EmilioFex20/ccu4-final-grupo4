@@ -15,6 +15,11 @@ providers:
   file:
     directory: /etc/traefik/dynamic   # local.yml + aws-nodes.yml
     watch: true
+  # Plan B para Windows: Docker Desktop no avisa de cambios en archivos montados,
+  # así que Traefik pregunta la lista de nodos a proxy_config_server.py cada 5 s.
+  http:
+    endpoint: "http://host.docker.internal:8090/aws-nodes"
+    pollInterval: "5s"
 
 api:
   dashboard: true

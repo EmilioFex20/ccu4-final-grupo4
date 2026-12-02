@@ -16,3 +16,12 @@
 2026-11-27T21:11:08Z FASE recovery usuarios=10
 2026-11-27T21:11:38Z FASE finalizada usuarios=0
 2026-11-27T21:11:38Z FIN total_requests=14076 failures=0 avg_response_ms=22.6 max_response_ms=195
+2026-12-02T08:03:43Z FASE normal usuarios=10
+2026-12-02T08:03:43Z INICIO host=http://localhost:8088 normal=10 pico=100 spike=150 rampa=10/s duraciones={"normal": 30, "ramp_down": 60, "ramp_up": 60, "recovery": 300, "spike": 30, "sustained": 360}
+2026-12-02T08:04:13Z FASE ramp_up usuarios=11
+2026-12-02T08:05:13Z FASE spike usuarios=150
+2026-12-02T08:05:44Z FASE sustained usuarios=100
+2026-12-02T08:11:43Z FASE ramp_down usuarios=97
+2026-12-02T08:12:44Z FASE recovery usuarios=10
+2026-12-02T08:17:44Z FASE finalizada usuarios=0
+2026-12-02T08:17:44Z FIN total_requests=33825 failures=21 avg_response_ms=244.0 max_response_ms=3866
