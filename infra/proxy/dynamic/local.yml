@@ -1,0 +1,18 @@
+# API local (Floci, puerto 8000 del host). El controller NO modifica este archivo.
+# Si no hay nodos de AWS, todo el tráfico entra por este router.
+http:
+  routers:
+    api-local:
+      rule: "PathPrefix(`/`)"
+      entryPoints: [web]
+      priority: 1          # aws-nodes.yml usa 100: cuando hay nodos, gana el pool
+      service: api-local
+  services:
+    api-local:
+      loadBalancer:
+        healthCheck:
+          path: /health
+          interval: 5s
+          timeout: 3s
+        servers:
+          - url: "http://host.docker.internal:8000"

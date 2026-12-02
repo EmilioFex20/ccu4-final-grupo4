@@ -1,0 +1,53 @@
+# SOLO PRUEBAS LOCALES. Se usa junto con docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build
+# api-local hace el papel de la API de Floci (publicada en el 8000 del host) y
+# api-node el de un nodo de AWS (misma imagen, sin puerto publicado).
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: cafe
+      POSTGRES_DB: cafeteria
+      POSTGRES_HOST_AUTH_METHOD: trust   # solo prueba, sin puerto publicado ni contraseña en el repo
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cafe -d cafeteria"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  api-local:
+    build: ../../api
+    image: ccu4-proxy-test-api
+    environment: &api-env
+      DATABASE_URL: postgresql://cafe@postgres:5432/cafeteria
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "8000:8000"   # igual que Floci: Traefik llega por host.docker.internal:8000
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck: &api-health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 3s
+      retries: 20
+
+  api-node:
+    build: ../../api
+    image: ccu4-proxy-test-api
+    environment: *api-env
+    healthcheck: *api-health
+    depends_on:
+      api-local: { condition: service_healthy }   # evita que dos init_db corran al mismo tiempo
+
+  web:   # opcional: el frontend real apuntando al proxy, para revisarlo en el navegador
+    build: ../../web
+    environment:
+      API_URL: http://localhost:8088
+    ports:
+      - "3000:8080"
