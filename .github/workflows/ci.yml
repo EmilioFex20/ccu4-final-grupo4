@@ -188,108 +188,88 @@ jobs:
             if ($rev -ne $env:GITHUB_SHA) { Write-Host "::warning::$img es del commit $rev, no de $env:GITHUB_SHA" }
           }
 
-      - name: Tareas antes del deploy
-        id: antes
+      - name: Recrear services api y web (delete + create)
+        # Por que se borra y se recrea el service en lugar de usar update-service:
+        # en Floci, "aws ecs update-service --force-new-deployment" registra el deployment pero
+        # NO reemplaza el contenedor, asi que la imagen nueva nunca llega a correr. Lo unico que
+        # funciona es "delete-service --force" y luego "create-service".
+        # Esto causa un corte breve de cada servicio: las task definitions usan hostPort fijo
+        # (api 8000, web 3000) en un solo host, asi que el contenedor nuevo no puede arrancar
+        # hasta que el viejo libere el puerto. Se recrea primero api y despues web.
         run: |
-          # Funcion compartida con el paso "Tareas despues del deploy"
-          @'
-          function Get-FlociTasks([string]$service) {
-            $arns = aws ecs list-tasks --cluster $env:CLUSTER --service-name $service --query "taskArns" --output text
-            if ($LASTEXITCODE -ne 0) { throw "list-tasks fallo para $service" }
-            if (-not $arns -or "$arns" -eq "None") { return @() }
-            $json = aws ecs describe-tasks --cluster $env:CLUSTER --tasks ("$arns" -split "\s+") --output json
-            if ($LASTEXITCODE -ne 0) { throw "describe-tasks fallo para $service" }
-            ($json -join "`n" | ConvertFrom-Json).tasks | ForEach-Object {
-              [pscustomobject]@{
-                Service = $service
-                TaskId  = ($_.taskArn -split "/")[-1]
-                Status  = $_.lastStatus
-                Started = $_.startedAt
-                TaskDef = ($_.taskDefinitionArn -split "/")[-1]
+          function Get-Contenedor([int]$puerto) {
+            $filas = docker ps --filter "publish=$puerto" --format "{{.ID}}|{{.Image}}|{{.CreatedAt}}|{{.Names}}"
+            if ($LASTEXITCODE -ne 0) { Write-Host "::error::docker ps fallo"; exit 1 }
+            return @($filas | Where-Object { $_ })
+          }
+
+          function Recrear-Service([string]$svc, [int]$puerto, [string]$url) {
+            Write-Host "::group::Recrear $svc (puerto $puerto)"
+
+            # Contenedor actual, para el log
+            $viejo = @(Get-Contenedor $puerto)
+            if ($viejo.Count -eq 0) { Write-Host "$svc ANTES: ningun contenedor en el puerto $puerto" }
+            foreach ($f in $viejo) { Write-Host "$svc ANTES (ID|imagen|creado|nombre): $f" }
+
+            aws ecs delete-service --cluster $env:CLUSTER --service $svc --force --query "service.status" --output text
+            if ($LASTEXITCODE -ne 0) { Write-Host "::error::delete-service fallo para $svc"; exit 1 }
+
+            # Esperar a que el contenedor viejo desaparezca y libere el puerto (no se borra a mano)
+            $limite = (Get-Date).AddSeconds(60)
+            while (@(Get-Contenedor $puerto).Count -gt 0) {
+              if ((Get-Date) -ge $limite) {
+                Write-Host "::error::Despues de 60 s de delete-service, el contenedor viejo de $svc sigue usando el puerto $puerto. Floci no lo detuvo; revisa 'docker ps' en el runner."
+                exit 1
+              }
+              Write-Host "Esperando a que se libere el puerto $puerto..."
+              Start-Sleep -Seconds 3
+            }
+            Write-Host "Puerto $puerto libre"
+
+            # Crear el service con los mismos parametros que infra/floci/deploy.bat.
+            # Si el anterior todavia existe (por ejemplo DRAINING), create-service falla: reintentar.
+            $limite = (Get-Date).AddSeconds(60)
+            while ($true) {
+              aws ecs create-service --cluster $env:CLUSTER --service-name $svc --task-definition "cafeteria-$svc" --desired-count 1 --query "service.[serviceName,status]" --output text
+              if ($LASTEXITCODE -eq 0) { break }
+              if ((Get-Date) -ge $limite) {
+                Write-Host "::error::create-service fallo para $svc durante 60 s (ver el error de aws arriba; el service anterior puede seguir en DRAINING)"
+                exit 1
+              }
+              Write-Host "create-service fallo para $svc; reintento en 5 s"
+              Start-Sleep -Seconds 5
+            }
+
+            # Esperar a que responda
+            $limite = (Get-Date).AddMinutes(2)
+            $ok = $false
+            while (-not $ok -and (Get-Date) -lt $limite) {
+              try {
+                $r = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 5
+                Write-Host "$svc OK ($($r.StatusCode)) en $url"
+                $ok = $true
+              } catch {
+                Write-Host "$svc todavia no responde en ${url}: $($_.Exception.Message)"
+                Start-Sleep -Seconds 5
               }
             }
-          }
-          '@ | Set-Content "$env:RUNNER_TEMP\floci-tasks.ps1"
-          . "$env:RUNNER_TEMP\floci-tasks.ps1"
+            if (-not $ok) { Write-Host "::error::$svc no respondio en $url en 2 min despues de create-service"; exit 1 }
 
-          Write-Host "=== Tareas ANTES del deploy ($(Get-Date -Format o)) ==="
-          $antes = @(Get-FlociTasks api) + @(Get-FlociTasks web)
-          $antes | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
-          ConvertTo-Json @($antes) | Set-Content "$env:RUNNER_TEMP\tasks-antes.json"
-          docker ps --filter "publish=8000" --filter "publish=3000" --format "table {{.ID}}\t{{.Image}}\t{{.CreatedAt}}\t{{.Names}}"
-
-      - name: Forzar nuevo deployment de api y web
-        # Las task definitions usan hostPort fijo (8000 y 3000) en un solo host, asi que la
-        # tarea nueva no puede arrancar mientras la vieja tiene el puerto. Con
-        # maximumPercent=100 y minimumHealthyPercent=0, ECS primero detiene la vieja y luego
-        # arranca la nueva (hay un corte breve, pero el deployment no se atora).
-        run: |
-          foreach ($svc in "api", "web") {
-            aws ecs update-service --cluster $env:CLUSTER --service $svc --force-new-deployment --deployment-configuration "maximumPercent=100,minimumHealthyPercent=0" --query "service.[serviceName,desiredCount,length(deployments)]" --output text
-            if ($LASTEXITCODE -ne 0) { Write-Host "::error::update-service fallo para $svc"; exit 1 }
-          }
-
-      - name: Esperar a que los services queden estables
-        run: |
-          $services = "api", "web"
-          # aws ecs wait revisa cada 15 s, maximo 40 intentos (10 min)
-          aws ecs wait services-stable --cluster $env:CLUSTER --services $services
-          if ($LASTEXITCODE -eq 0) { Write-Host "Services estables (aws ecs wait services-stable)"; exit 0 }
-
-          Write-Host "::warning::aws ecs wait services-stable no funciono (codigo $LASTEXITCODE). Se revisa a mano con describe-services."
-          $limite = (Get-Date).AddMinutes(5)
-          while ((Get-Date) -lt $limite) {
-            $json = aws ecs describe-services --cluster $env:CLUSTER --services $services --output json
-            if ($LASTEXITCODE -eq 0) {
-              $svcs = @(($json -join "`n" | ConvertFrom-Json).services)
-              $estable = ($svcs.Count -eq 2)
-              foreach ($s in $svcs) {
-                $n = if ($s.deployments) { @($s.deployments).Count } else { 0 }
-                Write-Host ("{0}: running={1} desired={2} deployments={3}" -f $s.serviceName, $s.runningCount, $s.desiredCount, $n)
-                # Floci puede no llenar "deployments": se acepta 0 o 1
-                if ($s.runningCount -ne $s.desiredCount -or $n -gt 1) { $estable = $false }
+            # Contenedor nuevo, como evidencia del reemplazo
+            $nuevo = @(Get-Contenedor $puerto)
+            if ($nuevo.Count -eq 0) { Write-Host "::warning::$svc responde pero docker ps no muestra contenedor en el puerto $puerto" }
+            foreach ($f in $nuevo) { Write-Host "$svc DESPUES (ID|imagen|creado|nombre): $f" }
+            $idsViejos = @($viejo | ForEach-Object { ($_ -split '\|')[0] })
+            foreach ($f in $nuevo) {
+              if ($idsViejos -contains ($f -split '\|')[0]) {
+                Write-Host "::error::$svc sigue con el mismo contenedor que antes del deploy: no se reemplazo"
+                exit 1
               }
-              if ($estable) { Write-Host "Services estables (describe-services)"; exit 0 }
             }
-            Start-Sleep -Seconds 10
-          }
-          Write-Host "::error::api y web no quedaron estables en el tiempo limite"
-          exit 1
 
-      - name: Revisar /health de la API
-        run: |
-          $limite = (Get-Date).AddMinutes(2)
-          while ((Get-Date) -lt $limite) {
-            try {
-              $r = Invoke-WebRequest -Uri "http://localhost:8000/health" -UseBasicParsing -TimeoutSec 5
-              Write-Host "API OK ($($r.StatusCode)): $($r.Content)"
-              $w = Invoke-WebRequest -Uri "http://localhost:3000" -UseBasicParsing -TimeoutSec 5
-              Write-Host "Web OK ($($w.StatusCode))"
-              exit 0
-            } catch {
-              Write-Host "Todavia no responde: $($_.Exception.Message)"
-            }
-            Start-Sleep -Seconds 5
+            Write-Host "::endgroup::"
           }
-          Write-Host "::error::La API no respondio 200 en /health (o el web no respondio en :3000) despues del deploy"
-          exit 1
 
-      - name: Tareas despues del deploy
-        if: always() && steps.antes.outcome == 'success'
-        run: |
-          . "$env:RUNNER_TEMP\floci-tasks.ps1"
-          $antes = @(Get-Content "$env:RUNNER_TEMP\tasks-antes.json" -Raw | ConvertFrom-Json)
-          Write-Host "=== Tareas DESPUES del deploy ($(Get-Date -Format o)) ==="
-          $despues = @(Get-FlociTasks api) + @(Get-FlociTasks web)
-          $despues | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
-          docker ps --filter "publish=8000" --filter "publish=3000" --format "table {{.ID}}\t{{.Image}}\t{{.CreatedAt}}\t{{.Names}}"
-
-          $sinCambio = @()
-          foreach ($svc in "api", "web") {
-            $idsAntes = @($antes | Where-Object Service -eq $svc | ForEach-Object TaskId)
-            $nuevas = @($despues | Where-Object { $_.Service -eq $svc -and $idsAntes -notcontains $_.TaskId })
-            $viejas = @($idsAntes | Where-Object { ($despues | ForEach-Object TaskId) -notcontains $_ })
-            Write-Host "${svc}: reemplazadas [$($viejas -join ', ')] -> nuevas [$(($nuevas | ForEach-Object TaskId) -join ', ')]"
-            if ($nuevas.Count -eq 0) { $sinCambio += $svc }
-          }
-          if ($sinCambio.Count -gt 0) { Write-Host "::error::No aparecieron tareas nuevas en: $($sinCambio -join ', ')"; exit 1 }
+          Recrear-Service api 8000 "http://localhost:8000/health"
+          Recrear-Service web 3000 "http://localhost:3000"
+          exit 0
