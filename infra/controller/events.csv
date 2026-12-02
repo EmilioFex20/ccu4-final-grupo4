@@ -1,0 +1,14 @@
+﻿utc,event,rps,nodes,detail
+2026-12-02 07:59:24,START,,0,out>30 in<10 sustain=3 cooldown=120s max=2 nodos_previos=0
+2026-12-02 08:04:45,SCALE_OUT,77.0,0,umbral 30 rps superado; creando nodo en AWS
+2026-12-02 08:05:05,LAUNCHED,77.0,1,i-0b52d902a28ea3c35 ccu4-node-1202-080445 ip_publica=3.15.179.167
+2026-12-02 08:06:30,ADDED,77.0,1,i-0b52d902a28ea3c35 agregado al proxy como 100.69.149.93
+2026-12-02 08:08:30,SCALE_OUT,62.8,1,umbral 30 rps superado; creando nodo en AWS
+2026-12-02 08:08:50,LAUNCHED,62.8,2,i-0e301d9b295040a6b ccu4-node-1202-080830 ip_publica=3.15.170.90
+2026-12-02 08:10:15,ADDED,62.8,2,i-0e301d9b295040a6b agregado al proxy como 100.108.57.125
+2026-12-02 08:12:25,SCALE_IN,6.4,2,debajo de 10 rps; drenando i-0e301d9b295040a6b
+2026-12-02 08:12:25,DRAINING,6.4,2,100.108.57.125 fuera del proxy; esperando 30s
+2026-12-02 08:13:27,TERMINATED,6.4,1,i-0e301d9b295040a6b terminado
+2026-12-02 08:15:28,SCALE_IN,7.3,1,debajo de 10 rps; drenando i-0b52d902a28ea3c35
+2026-12-02 08:15:28,DRAINING,7.3,1,100.69.149.93 fuera del proxy; esperando 30s
+2026-12-02 08:16:30,TERMINATED,7.3,0,i-0b52d902a28ea3c35 terminado

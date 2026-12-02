@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 .aws/
+env.local.bat
 # Llaves SSH de las instancias EC2
 *.pem
 *.ppk

@@ -28,17 +28,52 @@ SG_NAME = "ccu4-final-nodes"
 APP_PORT = 8000
 AMI_PARAM = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
 
-# Lo que corre el nodo al arrancar: instala Docker y levanta la API.
-# En el Milestone 3 hay que cambiar DATABASE_URL y REDIS_URL por direcciones
-# que el nodo de AWS pueda alcanzar (la base de datos vive en la red local).
-USER_DATA = f"""#!/bin/bash
-dnf install -y docker
-systemctl enable --now docker
-docker run -d --restart unless-stopped -p {APP_PORT}:8000 \\
-  -e DATABASE_URL="postgresql://USUARIO:PASSWORD@HOST_DB:5432/NOMBRE_DB" \\
-  -e REDIS_URL="redis://HOST_REDIS:6379" \\
-  ghcr.io/emiliofex20/ccu4-final-grupo4/api:latest
+# --- Conexión híbrida (Milestone 3) -----------------------------------------
+# Los nodos de AWS entran a la red privada de Tailscale del equipo y desde ahí
+# alcanzan Postgres y Redis, que siguen corriendo en la máquina local (Floci).
+# Todo se lee de variables de entorno; nada de esto se guarda en el repo.
+#   TS_AUTHKEY        auth key de Tailscale (reutilizable + efímera)
+#   LOCAL_TAILNET_IP  IP de Tailscale de la máquina local (tailscale ip -4)
+#   DB_PASSWORD       password de Postgres (el mismo del despliegue en Floci)
+#   DB_USER, DB_NAME  opcionales; por defecto cafe / cafeteria
+#   RECEIPTS_QUEUE_URL, RECEIPTS_BUCKET, RECEIPTS_REGION y
+#   RECEIPTS_AWS_ACCESS_KEY_ID / RECEIPTS_AWS_SECRET_ACCESS_KEY (opcionales):
+#   llaves mínimas de la API para los recibos (NO son las de ccu4-scripts).
+# Si falta TS_AUTHKEY, el nodo se crea sin conexión híbrida (como en el Milestone 2).
+API_IMAGE = "ghcr.io/emiliofex20/ccu4-final-grupo4/api:latest"
+
+
+def build_user_data(node_name: str) -> str:
+    """Script que corre el nodo al arrancar: Docker, Tailscale y la API."""
+    base = "#!/bin/bash\nset -e\ndnf install -y docker\nsystemctl enable --now docker\n"
+    ts_key = os.getenv("TS_AUTHKEY")
+    if not ts_key:
+        return base + f"docker run -d --restart unless-stopped -p {APP_PORT}:8000 {API_IMAGE}\n"
+
+    local_ip = os.environ["LOCAL_TAILNET_IP"]
+    receipts_env = "".join(
+        f'  -e {dst}="{os.environ[src]}" \\\n'
+        for src, dst in [
+            ("RECEIPTS_QUEUE_URL", "RECEIPTS_QUEUE_URL"),
+            ("RECEIPTS_BUCKET", "RECEIPTS_BUCKET"),
+            ("RECEIPTS_REGION", "RECEIPTS_REGION"),
+            ("RECEIPTS_AWS_ACCESS_KEY_ID", "AWS_ACCESS_KEY_ID"),
+            ("RECEIPTS_AWS_SECRET_ACCESS_KEY", "AWS_SECRET_ACCESS_KEY"),
+        ]
+        if os.getenv(src)
+    )
+    db_user = os.getenv("DB_USER", "cafe")
+    db_name = os.getenv("DB_NAME", "cafeteria")
+    db_pass = os.environ["DB_PASSWORD"]
+    return base + f"""curl -fsSL https://tailscale.com/install.sh | sh
+systemctl enable --now tailscaled
+tailscale up --authkey={ts_key} --hostname={node_name}
+docker run -d --restart unless-stopped --network host \\
+  -e DATABASE_URL="postgresql://{db_user}:{db_pass}@{local_ip}:5432/{db_name}" \\
+  -e REDIS_URL="redis://{local_ip}:6379" \\
+{receipts_env}  {API_IMAGE}
 """
+
 
 ec2 = boto3.client("ec2", region_name=REGION)
 ssm = boto3.client("ssm", region_name=REGION)
@@ -79,17 +114,21 @@ def ensure_security_group() -> str:
     return sg_id
 
 
-def launch(instance_type: str = INSTANCE_TYPE) -> None:
-    log(f"Creando nodo {instance_type} en {REGION}...")
+def launch(instance_type: str = INSTANCE_TYPE) -> dict:
+    hybrid = bool(os.getenv("TS_AUTHKEY"))
+    if hybrid and not (os.getenv("LOCAL_TAILNET_IP") and os.getenv("DB_PASSWORD")):
+        raise RuntimeError("Con TS_AUTHKEY también hay que definir LOCAL_TAILNET_IP y DB_PASSWORD")
+    node_name = f"ccu4-node-{datetime.now(timezone.utc):%m%d-%H%M%S}"
+    log(f"Creando nodo {instance_type} en {REGION} ({'con' if hybrid else 'sin'} conexión híbrida)...")
     instance = ec2.run_instances(
         ImageId=latest_ami(),
         InstanceType=instance_type,
         MinCount=1,
         MaxCount=1,
         SecurityGroupIds=[ensure_security_group()],
-        UserData=USER_DATA,
+        UserData=build_user_data(node_name),
         TagSpecifications=[
-            {"ResourceType": "instance", "Tags": [PROJECT_TAG, {"Key": "Name", "Value": "ccu4-burst-node"}]},
+            {"ResourceType": "instance", "Tags": [PROJECT_TAG, {"Key": "Name", "Value": node_name}]},
             {"ResourceType": "volume", "Tags": [PROJECT_TAG]},
         ],
     )["Instances"][0]
@@ -100,7 +139,10 @@ def launch(instance_type: str = INSTANCE_TYPE) -> None:
     desc = ec2.describe_instances(InstanceIds=[instance_id])["Reservations"][0]["Instances"][0]
     ip = desc.get("PublicIpAddress", "(sin IP pública)")
     log(f"Nodo listo: {instance_id}  IP pública: {ip}")
-    print(ip)  # última línea = la IP, para que el controller la pueda leer
+    if hybrid:
+        log(f"En 1-2 minutos aparecerá en Tailscale como '{node_name}'. "
+            f"Prueba: curl http://{node_name}:{APP_PORT}/health")
+    return {"instance_id": instance_id, "name": node_name, "public_ip": ip, "hybrid": hybrid}
 
 
 def project_instances() -> list[dict]:
@@ -117,7 +159,8 @@ def list_nodes() -> None:
         log("No hay nodos activos del proyecto.")
         return
     for n in nodes:
-        log(f"{n['InstanceId']}  {n['InstanceType']}  {n['State']['Name']}  "
+        name = next((t["Value"] for t in n.get("Tags", []) if t["Key"] == "Name"), "-")
+        log(f"{n['InstanceId']}  {name}  {n['InstanceType']}  {n['State']['Name']}  "
             f"IP: {n.get('PublicIpAddress', '-')}  creado: {n['LaunchTime']:%H:%M:%S}")
 
 
@@ -147,7 +190,8 @@ def main() -> None:
 
     try:
         if args.cmd == "launch":
-            launch(args.type)
+            node = launch(args.type)
+            print(node["name"] if node["hybrid"] else node["public_ip"])  # última línea
         elif args.cmd == "list":
             list_nodes()
         else:
