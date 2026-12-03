@@ -6,7 +6,10 @@ import urllib.request
 
 from prometheus_client import Counter, Gauge, Histogram, start_http_server
 
-DEFAULT_TARGETS = "health=http://api:8000/health,menu=http://api:8000/menu"
+DEFAULT_TARGETS = (
+    "health=http://host.docker.internal:8088/health,"
+    "menu=http://host.docker.internal:8088/menu"
+)
 
 
 def parse_targets(raw):

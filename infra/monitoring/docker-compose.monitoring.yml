@@ -15,9 +15,10 @@ services:
       - prometheus-data:/prometheus
     ports:
       - "${PROMETHEUS_PORT:-9090}:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - monitoring
-      - app
 
   app-exporter:
     build:
@@ -26,12 +27,13 @@ services:
         EXPORTER_SCRIPT: app_exporter.py
     environment:
       EXPORTER_PORT: "9101"
-      PROBE_TARGETS: ${PROBE_TARGETS:-health=http://api:8000/health,menu=http://api:8000/menu}
+      PROBE_TARGETS: ${PROBE_TARGETS:-health=http://host.docker.internal:8088/health,menu=http://host.docker.internal:8088/menu}
       PROBE_INTERVAL_SECONDS: ${PROBE_INTERVAL_SECONDS:-15}
       PROBE_TIMEOUT_SECONDS: ${PROBE_TIMEOUT_SECONDS:-3}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - monitoring
-      - app
 
   docker-exporter:
     build:
@@ -61,13 +63,9 @@ services:
       - "${GRAFANA_PORT:-3001}:3000"
     networks:
       - monitoring
-      - app
 
 networks:
   monitoring:
-  app:
-    external: true
-    name: ${APP_NETWORK:-ccu4-final-grupo4_default}
 
 volumes:
   prometheus-data:

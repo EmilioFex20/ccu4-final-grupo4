@@ -1,5 +1,7 @@
 param(
-  [string]$TargetHost = "http://localhost:8000",
+  # El trafico de la prueba entra por el reverse proxy de Traefik (host :8088).
+  # Si Locust se ejecuta dentro de un contenedor, use http://host.docker.internal:8088.
+  [string]$TargetHost = "http://localhost:8088",
   [int]$NormalUsers = 10,
   [int]$PeakUsers = 100,
   [int]$SpikeUsers = 150,

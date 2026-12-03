@@ -4,7 +4,7 @@
   "tags": ["ccu4", "sre", "cafeteria"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "30s",
   "editable": false,
   "graphTooltip": 1,
@@ -204,8 +204,139 @@
       "gridPos": {"h": 8, "w": 12, "x": 12, "y": 29},
       "options": {
         "mode": "markdown",
-        "content": "**No hay métricas ficticias en este dashboard.**\n\n- Eventos de escalamiento: pendiente de que Emilio exponga `/metrics` en el controller y registre su destino en `infra/monitoring/prometheus/targets.d/controller.json`.\n- Métricas del reverse proxy: pendiente de Jesús con el mismo mecanismo en `reverse-proxy.json`.\n- Tráfico local vs AWS y duración de instancias: pendiente de que el controller publique etiquetas de origen; el README exige que las instancias vivan 5–10 minutos.\n- RPS, latencia y errores del tráfico real de clientes: requiere instrumentar la API con `prometheus_client` (cambio en responsabilidad de Carlos, pendiente de autorización). Hoy solo se miden las sondas del exportador.\n\nCuando existan esos endpoints, los paneles se agregan sin modificar la API ni el pipeline."
+        "content": "**Integración activa con Floci y Traefik; sin métricas ficticias.**\n\n- Controller: `ccu4_controller_rps`, `ccu4_controller_aws_nodes`, `ccu4_controller_scale_out_total` y `ccu4_controller_scale_in_total` en `host.docker.internal:9103`.\n- Traefik v3: `traefik_entrypoint_requests_total`, `traefik_entrypoint_request_duration_seconds_*` y `traefik_service_server_up` en `host.docker.internal:8082`.\n- Sondas: `app-exporter` mide `/health` y `/menu` a través del proxy en `host.docker.internal:8088`; no son tráfico de clientes.\n- Los paneles 13–23 muestran tráfico real del proxy, nodos AWS, servidores sanos, latencia y errores. Si un target está caído, su panel queda vacío; no se rellenan valores.\n- Tráfico local vs AWS y vida exacta de instancias: el controller aún no etiqueta origen ni duración; se correlaciona con `infra/controller/events.csv`."
       }
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "Tráfico real del proxy y autoscaling (Floci + Traefik)",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 37},
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "Peticiones/s del proxy (tráfico real)",
+      "description": "Tasa de peticiones HTTP procesadas por el entrypoint web de Traefik.",
+      "gridPos": {"h": 5, "w": 6, "x": 0, "y": 38},
+      "datasource": {"type": "prometheus", "uid": "prometheus-ccu4"},
+      "targets": [{"refId": "A", "expr": "sum(rate(traefik_entrypoint_requests_total{entrypoint=\"web\"}[$__rate_interval]))", "legendFormat": "req/s"}],
+      "fieldConfig": {"defaults": {"unit": "reqps", "decimals": 2, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 30}, {"color": "red", "value": 100}]}}, "overrides": []},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "colorMode": "background", "graphMode": "area", "textMode": "auto"}
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "Nodos AWS activos",
+      "description": "Valor de ccu4_controller_aws_nodes publicado por el controller en :9103.",
+      "gridPos": {"h": 5, "w": 6, "x": 6, "y": 38},
+      "datasource": {"type": "prometheus", "uid": "prometheus-ccu4"},
+      "targets": [{"refId": "A", "expr": "ccu4_controller_aws_nodes", "legendFormat": "nodos"}],
+      "fieldConfig": {"defaults": {"unit": "short", "decimals": 0, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 1}, {"color": "red", "value": 3}]}}, "overrides": []},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "colorMode": "background", "graphMode": "area", "textMode": "auto"}
+    },
+    {
+      "id": 16,
+      "type": "stat",
+      "title": "Servidores sanos en el pool",
+      "description": "Suma de traefik_service_server_up (1=sano, 0=caído) para el pool api-pool@file y api-pool-http@http.",
+      "gridPos": {"h": 5, "w": 6, "x": 12, "y": 38},
+      "datasource": {"type": "prometheus", "uid": "prometheus-ccu4"},
+      "targets": [{"refId": "A", "expr": "sum(traefik_service_server_up{service=~\"api-pool.*\"})", "legendFormat": "sanos"}],
+      "fieldConfig": {"defaults": {"unit": "short", "decimals": 0, "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "orange", "value": 1}, {"color": "green", "value": 2}]}}, "overrides": []},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "colorMode": "background", "graphMode": "area", "textMode": "auto"}
+    },
+    {
+      "id": 17,
+      "type": "stat",
+      "title": "Tasa de errores 5xx del proxy",
+      "description": "Proporción de respuestas 5xx sobre el total de peticiones del entrypoint web.",
+      "gridPos": {"h": 5, "w": 6, "x": 18, "y": 38},
+      "datasource": {"type": "prometheus", "uid": "prometheus-ccu4"},
+      "targets": [{"refId": "A", "expr": "sum(rate(traefik_entrypoint_requests_total{entrypoint=\"web\",code=~\"5..\"}[$__rate_interval])) / clamp_min(sum(rate(traefik_entrypoint_requests_total{entrypoint=\"web\"}[$__rate_interval])), 0.001)", "legendFormat": "5xx"}],
+      "fieldConfig": {"defaults": {"unit": "percentunit", "decimals": 3, "min": 0, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 0.01}, {"color": "red", "value": 0.05}]}}, "overrides": []},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "colorMode": "background", "graphMode": "area", "textMode": "auto"}
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Peticiones/s reales: proxy vs controller",
+      "description": "Traefik mide el tráfico real que entra por web; el controller publica la misma señal que usa para escalar.",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 43},
+      "datasource": {"type": "prometheus", "uid": "prometheus-ccu4"},
+      "targets": [
+        {"refId": "A", "expr": "sum(rate(traefik_entrypoint_requests_total{entrypoint=\"web\"}[$__rate_interval]))", "legendFormat": "Traefik web"},
+        {"refId": "B", "expr": "ccu4_controller_rps", "legendFormat": "Controller"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "reqps", "decimals": 2, "custom": {"drawStyle": "line", "fillOpacity": 10, "lineWidth": 2, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi", "sort": "desc"}}
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Latencia real del proxy (p50/p95/p99)",
+      "description": "Percentiles calculados con traefik_entrypoint_request_duration_seconds_bucket del entrypoint web.",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 43},
+      "datasource": {"type": "prometheus", "uid": "prometheus-ccu4"},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.50, sum by (le) (rate(traefik_entrypoint_request_duration_seconds_bucket{entrypoint=\"web\"}[$__rate_interval])))", "legendFormat": "p50"},
+        {"refId": "B", "expr": "histogram_quantile(0.95, sum by (le) (rate(traefik_entrypoint_request_duration_seconds_bucket{entrypoint=\"web\"}[$__rate_interval])))", "legendFormat": "p95"},
+        {"refId": "C", "expr": "histogram_quantile(0.99, sum by (le) (rate(traefik_entrypoint_request_duration_seconds_bucket{entrypoint=\"web\"}[$__rate_interval])))", "legendFormat": "p99"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s", "decimals": 3, "custom": {"drawStyle": "line", "fillOpacity": 10, "lineWidth": 2, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi", "sort": "desc"}}
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Errores 4xx/5xx del proxy por código",
+      "description": "Tasa de respuestas de error del entrypoint web, desglosada por código HTTP.",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 51},
+      "datasource": {"type": "prometheus", "uid": "prometheus-ccu4"},
+      "targets": [{"refId": "A", "expr": "sum by (code) (rate(traefik_entrypoint_requests_total{entrypoint=\"web\",code=~\"[45]..\"}[$__rate_interval]))", "legendFormat": "{{code}}"}],
+      "fieldConfig": {"defaults": {"unit": "reqps", "decimals": 3, "min": 0, "custom": {"drawStyle": "line", "fillOpacity": 15, "lineWidth": 2, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi", "sort": "desc"}}
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Servidores del pool: sanos vs total",
+      "description": "traefik_service_server_up para el pool de la API: 1 = servidor sano. La diferencia con el total indica servidores caídos o en health check.",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 51},
+      "datasource": {"type": "prometheus", "uid": "prometheus-ccu4"},
+      "targets": [
+        {"refId": "A", "expr": "sum(traefik_service_server_up{service=~\"api-pool.*\"})", "legendFormat": "sanos"},
+        {"refId": "B", "expr": "count(traefik_service_server_up{service=~\"api-pool.*\"})", "legendFormat": "total"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "short", "decimals": 0, "min": 0, "custom": {"drawStyle": "line", "fillOpacity": 10, "lineWidth": 2, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi", "sort": "desc"}}
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Escalamientos del controller (acumulado)",
+      "description": "Contadores ccu4_controller_scale_out_total y ccu4_controller_scale_in_total publicados por el controller.",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 59},
+      "datasource": {"type": "prometheus", "uid": "prometheus-ccu4"},
+      "targets": [
+        {"refId": "A", "expr": "ccu4_controller_scale_out_total", "legendFormat": "scale-out"},
+        {"refId": "B", "expr": "ccu4_controller_scale_in_total", "legendFormat": "scale-in"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "short", "decimals": 0, "min": 0, "custom": {"drawStyle": "line", "fillOpacity": 10, "lineWidth": 2, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi", "sort": "desc"}}
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Nodos AWS activos en el tiempo",
+      "description": "Serie ccu4_controller_aws_nodes para correlacionar con Locust y events.csv.",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 59},
+      "datasource": {"type": "prometheus", "uid": "prometheus-ccu4"},
+      "targets": [{"refId": "A", "expr": "ccu4_controller_aws_nodes", "legendFormat": "nodos AWS"}],
+      "fieldConfig": {"defaults": {"unit": "short", "decimals": 0, "min": 0, "custom": {"drawStyle": "line", "fillOpacity": 10, "lineWidth": 2, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi", "sort": "desc"}}
     }
   ]
 }
