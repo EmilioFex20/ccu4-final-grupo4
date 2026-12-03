@@ -1,6 +1,6 @@
 # Guía de chaos engineering
 
-Responsable: Johana. Script: `chaos/run_chaos.ps1`. Se ejecuta contra el stack local aislado (`docker-compose.yml`), nunca contra AWS ni ambientes compartidos sin autorización.
+Responsable: Johana. Script: `chaos/run_chaos.ps1`. Se ejecuta contra el stack local aislado (`docker-compose.yml`) o, con `-Hybrid`, contra el entorno Floci para validar proxy y persistencia sin detener contenedores. Nunca se ejecuta contra AWS ni ambientes compartidos sin autorización.
 
 ## Principios
 
@@ -19,8 +19,9 @@ Responsable: Johana. Script: `chaos/run_chaos.ps1`. Se ejecuta contra el stack l
 | Reinicio de la API | `docker compose restart api` | `/health` responde 2xx en menos de 90 s |
 | Pérdida temporal de un nodo | `docker compose stop web` | la API sigue disponible |
 | Recuperación del frontend | `docker compose start web` | `http://localhost:3000` responde 2xx |
-| Reverse proxy | inspección de contenedores | `pendiente` si Jesús aún no lo despliega; no se marca como éxito |
-| Recuperación final | estado al salir | API y web activos, informe JSON escrito |
+| Proxy sin backend | detener `api` y consultar `:8088/health` | el proxy deja de reportar salud sana sin nodos AWS |
+| Reverse proxy | `:8088/health` + `:8082/metrics` | ambos responden; si no hay Traefik, queda `pendiente`, no `ok` |
+| Recuperación final | estado al salir | API y web activos, proxy sano si existe, informe JSON escrito |
 
 ## Ejecución
 
@@ -33,6 +34,16 @@ powershell -ExecutionPolicy Bypass -File .\chaos\run_chaos.ps1
 
 El informe se guarda en `chaos/results/chaos-<fecha-hora>.json` con timestamp por escenario. Cualquier criterio fallido produce código de salida 1.
 
+**Proxy integrado:** si Traefik está en el host, usar `-ProxyUrl http://localhost:8088 -ProxyMetricsUrl http://localhost:8082` (son los valores por defecto). El script detecta las métricas del proxy antes de empezar y, si no están disponibles, registra los escenarios de proxy como `pendiente` en lugar de inventar un resultado.
+
+**Modo híbrido (Floci):** cuando la API vive en Floci, no ejecutar el script contra el stack Compose local para detener o reiniciar contenedores. Usar:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\chaos\run_chaos.ps1 -Hybrid -ApiUrl http://localhost:8088
+```
+
+En `-Hybrid` el script crea un pedido, comprueba persistencia, valida `/health` y métricas del proxy, y ejecuta el escenario `reverse_proxy`; los escenarios que requieren `docker compose stop/start/restart` quedan `pendiente` y no se toca Floci. La caída real de un nodo AWS se verifica con `infra/controller/events.csv`, no con este script.
+
 ### Recuperación durante carga
 
 1. Iniciar Locust en otra terminal con `docs/guia-locust.md` y anotar su PID.
@@ -42,10 +53,11 @@ El informe se guarda en `chaos/results/chaos-<fecha-hora>.json` con timestamp po
 
 ## Pérdida de un nodo AWS
 
-No se simula en este script: terminar una instancia real sería un cambio en infraestructura de Emilio y requeriría autorización explícita. Cuando el controller exista, su drenado y terminación se verifican con los logs de boto3 y con la marca de tiempo de Locust, respetando el límite de 5 a 10 minutos del README.
+No se simula en este script: terminar una instancia real sería un cambio en infraestructura de Emilio y requeriría autorización explícita. El drenado y la terminación reales se verifican con `infra/controller/events.csv` y con la marca de tiempo de Locust, respetando el límite de 5 a 10 minutos del README. Ver `docs/evidencia/2026-12-02-correlacion-locust-autoscaling.md`.
 
 ## Estado de ejecución
 
-Ejecutado el 2026-11-27 de 13:13:36 a 13:13:50 -08:00 contra el stack local. Informe canónico: `chaos/results/chaos-20261127-131336.json`. Resultado: ocho escenarios en `ok` y `reverse_proxy` en `pendiente`, código de salida 0. El pedido 4231 permaneció íntegro tras el reinicio de la API y el stack quedó recuperado.
+- 2026-11-27: ejecutado de 13:13:36 a 13:13:50 -08:00 contra el stack local. Informe canónico: `chaos/results/chaos-20261127-131336.json`. Ocho escenarios en `ok` y `reverse_proxy` en `pendiente`, código de salida 0.
+- 2026-12-02: script adaptado para Traefik (`:8088` salud, `:8082` métricas) y escenario `proxy_sin_backend_api`. **La ejecución con proxy integrado aún no se realizó**; no hay JSON de esa fecha.
 
 La raíz de la API responde 404, por lo que el script usa `/health` para las comprobaciones de disponibilidad. Detalle: `docs/evidencia/2026-11-27-1314-stack-monitoreo-carga-chaos.md`.

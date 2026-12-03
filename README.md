@@ -226,12 +226,12 @@ python infra\controller\controller.py
   - [x] El frontend de Floci usa el proxy (`API_URL=http://localhost:8088`)
   - [ ] PR `feat/controller` fusionado
 - **Johana**
-  - [ ] Conectar el monitoreo al despliegue de Floci (hoy apunta al stack de docker compose):
+  - [x] Conectar el monitoreo al despliegue de Floci (ya no apunta al stack de docker compose):
     - `app_exporter`: `PROBE_TARGETS=health=http://host.docker.internal:8088/health,menu=http://host.docker.internal:8088/menu`
-    - Quitar la dependencia de la red `ccu4-final-grupo4_default` (no existe si solo corre Floci) y usar `host.docker.internal`
-    - `targets.d/reverse-proxy.json`: `[{"targets": ["host.docker.internal:8082"], "labels": {"component": "traefik"}}]`
-    - `targets.d/controller.json`: `[{"targets": ["host.docker.internal:9103"], "labels": {"component": "controller"}}]`
-  - [ ] Paneles en Grafana: peticiones/s del proxy (`sum(rate(traefik_entrypoint_requests_total{entrypoint="web"}[1m]))`), nodos de AWS (`ccu4_controller_aws_nodes`), servidores del pool sanos (`traefik_service_server_up`) y latencia
+    - Se quitó la dependencia de la red `ccu4-final-grupo4_default` (no existe si solo corre Floci) y se usa `host.docker.internal` + `host-gateway`
+    - `targets.d/reverse-proxy.json`: `[{"targets": ["host.docker.internal:8082"], "labels": {"componente": "reverse-proxy"}}]`
+    - `targets.d/controller.json`: `[{"targets": ["host.docker.internal:9103"], "labels": {"componente": "controller"}}]`
+  - [x] Paneles en Grafana: peticiones/s del proxy (`sum(rate(traefik_entrypoint_requests_total{entrypoint="web"}[1m]))`), nodos de AWS (`ccu4_controller_aws_nodes`), servidores del pool sanos (`traefik_service_server_up`) y latencia (23 paneles)
   - [ ] Capturas de Grafana durante una corrida con scale-out y scale-in
 - **Jesús**
   - [ ] **Revisar el rolling update.** El 2 de diciembre, al cambiar el `API_URL` del web, `aws ecs update-service --force-new-deployment` registró la revisión nueva pero **Floci no reemplazó el contenedor** (siguió el de hace 2 horas). Solo funcionó borrando y volviendo a crear el servicio:
@@ -269,7 +269,7 @@ python infra\controller\controller.py
 | 08:12:25 → 08:13:27 | SCALE_IN: nodo 2 drenado y terminado |
 | 08:15:28 → 08:16:30 | SCALE_IN: nodo 1 drenado y terminado |
 
-Locust: 33,825 peticiones, 21 fallos (0.06%), mediana 35 ms, p95 1.3 s. Archivos: `infra/controller/events.csv` y `loadtest/results/locust-20261202-000340*`.
+Locust: 33,825 peticiones, 21 fallos (0.06%), mediana 35 ms, p95 1.3 s. Archivos: `infra/controller/events.csv` y `loadtest/results/fases.log`. **Ojo:** los CSV/HTML `loadtest/results/locust-20261202-000340*` no están versionados; la mediana y p95 no se pueden verificar desde el repositorio. Correlación y hallazgos: [`docs/evidencia/2026-12-02-correlacion-locust-autoscaling.md`](docs/evidencia/2026-12-02-correlacion-locust-autoscaling.md). Checklist de capturas: [`docs/checklist-evidencia-m4.md`](docs/checklist-evidencia-m4.md).
 
 ### Plan del miércoles 2 de diciembre
 
@@ -351,7 +351,6 @@ Documentación: [`docs/guia-aws.md`](docs/guia-aws.md), [`docs/evidencia/2026-11
 
 ```bash
 python infra/aws/verify.py
-docker compose up -d --build
 cd infra/monitoring
 cp .env.example .env
 # Definir GF_SECURITY_ADMIN_PASSWORD solo en .env local
@@ -361,9 +360,11 @@ powershell -ExecutionPolicy Bypass -File ./loadtest/run_loadtest.ps1
 powershell -ExecutionPolicy Bypass -File ./chaos/run_chaos.ps1
 ```
 
-Prometheus: `http://localhost:9090` · Grafana: `http://localhost:3001`. Las instancias AWS solo se crean con autorización y viven de 5 a 10 minutos.
+El monitoreo ya no necesita `docker compose up` en la raíz: usa `host.docker.internal` para Traefik (`:8082` métricas, `:8088` salud) y el controller (`:9103`). Prometheus: `http://localhost:9090` · Grafana: `http://localhost:3001`. Las instancias AWS solo se crean con autorización y deben vivir de 5 a 10 minutos.
 
-Verificación real del 2026-11-27: 3 targets `up` en Prometheus, 14,076 peticiones de Locust con 0 fallos, chaos con 8 escenarios `ok` (`reverse_proxy` pendiente de Jesús) y capturas reales de la política IAM y del budget en AWS. Detalle local: [`docs/evidencia/2026-11-27-1314-stack-monitoreo-carga-chaos.md`](docs/evidencia/2026-11-27-1314-stack-monitoreo-carga-chaos.md). Detalle AWS: [`docs/evidencia/2026-11-27-1440-aws-iam-budget.md`](docs/evidencia/2026-11-27-1440-aws-iam-budget.md).
+Verificación real del 2026-11-27: 3 targets `up`, 14,076 peticiones de Locust con 0 fallos, 8 escenarios `ok` (`reverse_proxy` pendiente entonces) y capturas IAM/Budget. Detalle: [`docs/evidencia/2026-11-27-1314-stack-monitoreo-carga-chaos.md`](docs/evidencia/2026-11-27-1314-stack-monitoreo-carga-chaos.md) y [`docs/evidencia/2026-11-27-1440-aws-iam-budget.md`](docs/evidencia/2026-11-27-1440-aws-iam-budget.md).
+
+Corrida híbrida del 2026-12-02: 33,825 peticiones, 21 fallos (0.06 %), dos scale-out y dos scale-in correlacionados; el nodo 1 vivió 11 min 25 s (excede el límite). Detalle: [`docs/evidencia/2026-12-02-correlacion-locust-autoscaling.md`](docs/evidencia/2026-12-02-correlacion-locust-autoscaling.md).
 
 ## Recordatorios
 

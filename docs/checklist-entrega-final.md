@@ -1,6 +1,6 @@
 # Final Delivery Checklist - Johana M1/M2
 
-Status: clean scoped branch `feature/johana-m1-m2` based on `origin/main`. Only completed Milestone 1 and Milestone 2 responsibilities assigned to Johana are included.
+Status: scoped Milestone 1 and Milestone 2 work originally delivered from `feature/johana-m1-m2`; it remains the historical checklist for those milestones. Milestone 3 and Milestone 4 work is tracked on `feature/johana-m3-m4-observability` and in [`checklist-evidencia-m4.md`](checklist-evidencia-m4.md).
 
 ## Completed responsibilities
 
