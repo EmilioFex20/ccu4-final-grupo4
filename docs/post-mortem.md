@@ -1,44 +1,49 @@
 # Post-mortem · Limitaciones de verificación
 
-Fecha: 2026-11-27. Autor: Johana. Estado: actualizado con stack local, monitoreo, Locust, chaos y capturas de IAM/Budget en AWS; sigue pendiente la correlación con el controller.
+Fecha: 2026-11-27, actualizado 2026-12-02. Autor: Johana. Estado: stack local, monitoreo integrado, Locust híbrido, correlación con el controller y capturas IAM/Budget revisadas; faltan capturas visuales y corregir la vida de un nodo.
 
 ## Qué pasó
 
-La implementación de monitoreo, carga y resiliencia quedó lista y se verificó contra el stack local tras iniciar Docker Desktop. Locust completó 14,076 peticiones sin fallos y chaos validó la recuperación de `api` y `web` con un pedido real. Tampoco existen aún el controller de Emilio ni el reverse proxy de Jesús, y la API de Carlos no expone `/metrics`.
+- 2026-11-27: se verificó el stack local, Prometheus/Grafana, Locust (14,076 peticiones, 0 fallos) y chaos (8 escenarios `ok`), sin controller ni proxy.
+- 2026-12-02: el equipo ejecutó la prueba híbrida con controlador y Traefik reales. Locust hizo 33,825 peticiones con 21 fallos (0.06 %), y `events.csv` registró dos scale-out y dos scale-in con drenado.
+- El monitoreo se desacopló de la red Compose de la app y ahora usa `host.docker.internal` para proxy (`:8082`) y controller (`:9103`).
 
 ## Impacto
 
-- Sí hay series temporales reales en Prometheus y un dashboard de Grafana aprovisionado con datos de sondas y contenedores.
-- Sí hay CSV/HTML de Locust con 14,076 peticiones, 0 fallos, 52 req/s y p95 de 84 ms; 4,224 de esas peticiones fueron `POST /orders` reales.
-- Sí hay resultados de chaos: ocho escenarios en `ok` y el de reverse proxy en `pendiente`.
-- Sí hay evidencia visual de la creación de la política IAM y del presupuesto de 1 USD, con capturas redactadas.
-- No hay evidencia de creación/terminación de instancias AWS ni correlación con `fases.log`; la política tampoco está adjuntada ni probada en vivo.
-- Sí hay validaciones estáticas reales: IAM/Budget, JSON/YAML, Compose y Prometheus con `promtool`.
+- Sí hay correlación documental Locust ↔ AWS: `docs/evidencia/2026-12-02-correlacion-locust-autoscaling.md`.
+- Sí hay métricas reales de tráfico y pool en Traefik, además de nodos/RPS/scale events del controller.
+- No se versionaron los CSV/HTML de la corrida 2026-12-02; solo `fases.log`. Los percentiles p95 citados en el README no se pueden verificar desde el repositorio.
+- El nodo `i-0b52d902a28ea3c35` vivió 11 min 25 s, por encima del límite de 10 minutos.
+- Faltan capturas de Grafana, EC2, Floci, GHCR y gasto final del Budget.
+- Chaos con proxy integrado está adaptado pero aún no ejecutado.
 
 ## Causa raíz
 
-1. Entorno local inicialmente incompleto: Docker CLI instalado, daemon sin iniciar; se resolvió iniciando Docker Desktop.
-2. Dependencias entre integrantes: las señales de escalamiento y ruteo requieren componentes que aún no están en `main`.
-3. Decisión deliberada de no modificar código ajeno: instrumentar la API o sustituir el proxy cambiaría responsabilidades de Carlos y Jesús.
-4. Defectos propios detectados al integrar: soporte de socket Unix en el exporter de Docker, uso de `/health` en chaos y codificación de PowerShell 5.1; todos corregidos y documentados en `docs/incidencias.md`.
-5. Configuración de Grafana con un valor de contraseña de ejemplo y referencia explícita en Compose, detectada por GitGuardian como INC-12; credencial rotada y rotación verificada.
+1. Acoplamiento inicial del Compose de monitoreo a la red de la aplicación: impedía levantar observabilidad si el stack principal no estaba activo. Se corrigió con `host-gateway`.
+2. Suposición inicial de nombres de métricas de Traefik v2/v3: se verificaron empíricamente con `traefik:v3.7.20`; `traefik_service_requests_total` no existe y se descartó.
+3. Dependencias entre integrantes: durante M3 el controller y el proxy no estaban en `main`; en M4 ya existen, pero las capturas visuales no se versionaron.
+4. Decisión deliberada de no modificar código ajeno: no se agregó `/metrics` a la API; el tráfico real se mide en Traefik.
+5. El controller termina nodos tras el drenado, pero el tiempo total puede superar 10 minutos si el scale-in llega tarde. El nodo 1 lo evidencia.
+6. Configuración de Grafana con un valor de contraseña de ejemplo detectada por GitGuardian (INC-12); credencial rotada y verificada.
 
 ## Acciones correctivas
 
 | Acción | Responsable | Estado |
 |---|---|---|
-| Iniciar Docker Desktop y ejecutar T13–T16 de la matriz | Johana | Completada; evidencia 13:14 |
-| Registrar métricas del controller y del proxy en `targets.d/` | Emilio y Jesús | Pendiente |
-| Autorizar o rechazar la instrumentación `/metrics` de la API | Carlos y equipo | Pendiente |
-| Aportar captura de Floci y de GHCR Packages | Emilio/Jesús | Pendiente |
-| Repetir el post-mortem con datos de AWS reales | Johana | Pendiente: requiere controller y autorización |
-| Rotar y verificar la credencial de Grafana tras GitGuardian 41459752 | Johana | Completada; anterior `401`, nueva `200` |
-| Resolver GitGuardian 41459752 en el dashboard | Johana + equipo | Pendiente: se eligió gestionar el incidente sin reescribir el historial; el check sigue rojo por `cd6ffea` |
+| Desacoplar monitoreo de la red de la app y usar `host.docker.internal` | Johana | Completada; Compose válido |
+| Verificar nombres reales de métricas de Traefik | Johana | Completada con `traefik:v3.7.20` |
+| Registrar targets reales de controller y proxy | Johana + Emilio/Jesús | Completada; `:9103` y `:8082` |
+| Correlacionar `fases.log` con `events.csv` | Johana | Completada (documental) |
+| Versionar CSV/HTML de la corrida 2026-12-02 | Emilio/Johana | Pendiente |
+| Corregir o documentar la vida de 11 min 25 s del nodo 1 | Emilio + Johana | Pendiente |
+| Capturar Grafana/EC2/Budget y ejecutar chaos con proxy | Johana | Pendiente |
+| Aportar captura de Floci y GHCR Packages | Emilio/Jesús | Pendiente |
+| Resolver GitGuardian 41459752 en el dashboard | Johana + equipo | Pendiente: check rojo por `cd6ffea` |
 
 ## Lecciones aprendidas
 
-- Separar las métricas de sonda de las métricas de tráfico real evita reportar información engañosa.
-- Un Compose complementario permite integrar observabilidad sin editar el stack de otra persona.
-- `promtool` permitió validar la configuración aunque Docker no estuviera disponible.
-- La correlación temporal entre Locust y AWS debe quedar registrada desde el inicio de la prueba, no reconstruirse después.
-- Probar los scripts contra el stack real reveló fallos que las pruebas estáticas no podían detectar; la verificación en vivo fue necesaria antes de entregar.
+- Medir el tráfico real en el proxy evita instrumentar la API de otro integrante.
+- Los nombres de métricas deben verificarse contra la versión real desplegada, no asumirse.
+- Un Compose complementario con `host-gateway` es más robusto que compartir redes entre repos.
+- La correlación temporal debe guardar CSV y capturas en el mismo momento de la corrida; reconstruirla después deja huecos.
+- El límite de vida de instancias debe probarse con el peor caso de scale-in, no solo con la duración de Locust.

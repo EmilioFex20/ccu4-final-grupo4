@@ -7,27 +7,36 @@ Responsable: Johana. Los archivos viven en `infra/monitoring/` y se levantan con
 | Requisito | Métrica real disponible | Origen |
 |---|---|---|
 | Estado de servicios | `cafeteria_probe_up`, `cafeteria_container_running`, `up` | app-exporter, docker-exporter, Prometheus |
-| Disponibilidad de la API | `avg_over_time(cafeteria_probe_up{endpoint="health"}[5m])` | sonda real a `GET /health` |
-| Solicitudes por segundo | `cafeteria_probe_requests_total` | sondas del exportador (**no** tráfico de clientes) |
-| Latencia promedio y p95 | `cafeteria_probe_duration_seconds_*` | sondas reales a `/health` y `/menu` |
-| Tasa de errores HTTP | `cafeteria_probe_errors_total`, `cafeteria_probe_http_responses_total` | sondas reales |
+| Disponibilidad de la API/proxy | `avg_over_time(cafeteria_probe_up{endpoint="health"}[5m])` | sonda real a `GET /health` por Traefik |
+| Peticiones/s reales | `sum(rate(traefik_entrypoint_requests_total{entrypoint="web"}[1m]))` | Traefik v3 |
+| Latencia real p50/p95/p99 | `traefik_entrypoint_request_duration_seconds_bucket` | Traefik v3 |
+| Errores HTTP reales | `traefik_entrypoint_requests_total{code=~"[45].."}` | Traefik v3 |
+| Servidores sanos del pool | `traefik_service_server_up{service=~"api-pool.*"}` | Traefik v3 |
+| Nodos AWS y escalamiento | `ccu4_controller_aws_nodes`, `ccu4_controller_rps`, `ccu4_controller_scale_out_total`, `ccu4_controller_scale_in_total` | controller en `:9103` |
+| Sondas de disponibilidad | `cafeteria_probe_requests_total`, `cafeteria_probe_errors_total`, `cafeteria_probe_duration_seconds_*` | app-exporter (**no** son tráfico de clientes) |
 | CPU y memoria | `cafeteria_container_cpu_seconds_total`, `cafeteria_container_memory_bytes` | Docker Engine API de contenedores reales |
-| Estado de instancias | `cafeteria_container_running`, `cafeteria_container_restart_count` | Docker Engine API |
-| Escalamiento y controller | Sin métricas: `targets.d/controller.json` está vacío | Depende de Emilio |
-| Reverse proxy | Sin métricas: `targets.d/reverse-proxy.json` está vacío | Depende de Jesús |
-| Tráfico local vs AWS | Sin datos de origen; no se muestra como dato | Depende del controller |
+| Estado de contenedores | `cafeteria_container_running`, `cafeteria_container_restart_count` | Docker Engine API |
 
-La API actual (`api/app/main.py`) solo expone `/health`, `/menu`, `POST /orders` y `/orders/{id}`. No se le agregó `/metrics` porque eso modificaría código de Carlos: `docs/api.md` lo deja como decisión pendiente. Tampoco se agregó un proxy propio porque eso sustituiría el ruteo de Jesús. Las métricas anteriores son reales y están nombradas explícitamente como sondas.
+La API actual (`api/app/main.py`) solo expone `/health`, `/menu`, `POST /orders` y `/orders/{id}`. No se le agregó `/metrics` porque eso modificaría código de Carlos: el tráfico real se mide en Traefik, sin tocar la API. Las sondas del exportador siguen midiendo disponibilidad de `/health` y `/menu` a través del proxy en `:8088`.
 
 ## Arquitectura de monitoreo
 
-- `prometheus/prometheus.yml`: scrapea Prometheus, app-exporter, docker-exporter y dos jobs `file_sd_configs`.
-- `prometheus/rules/cafeteria-alerts.yml`: ocho alertas sobre métricas existentes.
-- `prometheus/targets.d/*.json`: archivos de descubrimiento versionados; hoy contienen `[]` (sin destinos inventados).
-- `exporters/app_exporter.py`: sondea endpoints configurables con `urllib` y expone en `:9101`.
+- `prometheus/prometheus.yml`: scrapea Prometheus, app-exporter, docker-exporter y dos jobs `file_sd_configs` (`controller` y `reverse-proxy`).
+- `prometheus/rules/cafeteria-alerts.yml`: doce alertas; incluye targets caídos, pool sin servidores sanos y límite de nodos AWS.
+- `prometheus/targets.d/*.json`: descubrimiento versionado con `host.docker.internal:9103` (controller) y `host.docker.internal:8082` (Traefik).
+- `exporters/app_exporter.py`: sondea el proxy en `host.docker.internal:8088` y expone en `:9101`.
 - `exporters/docker_exporter.py`: consulta `/containers/json` y `/containers/{id}/stats` por el socket de Docker y expone en `:9102`.
-- `docker-compose.monitoring.yml`: Prometheus, ambos exportadores y Grafana, en red `monitoring` más la red externa de la app.
+- `docker-compose.monitoring.yml`: Prometheus, ambos exportadores y Grafana, **solo** en la red `monitoring`. Ya no depende de la red Compose de la aplicación.
 - Volúmenes `prometheus-data` (TSDB con retención de 15 días) y `grafana-data` (SQLite y configuración).
+
+## Conectividad con el host
+
+El monitoreo corre en contenedores, pero Floci, Traefik y el controller viven en el host. Por eso:
+
+- `prometheus` y `app-exporter` declaran `extra_hosts: host.docker.internal:host-gateway`.
+- Prometheus scrapea `host.docker.internal:8082` (Traefik) y `host.docker.internal:9103` (controller).
+- `app-exporter` sondea `http://host.docker.internal:8088/health` y `/menu`.
+- En Docker Desktop `host.docker.internal` ya existe; `host-gateway` permite el mismo Compose en Linux.
 
 ## Seguridad del socket de Docker
 
@@ -38,14 +47,12 @@ La API actual (`api/app/main.py`) solo expone `/health`, `/menu`, `POST /orders`
 
 ## Puesta en marcha
 
-Requisitos: Docker daemon activo y el stack principal levantado desde la raíz del repo (crea la red `ccu4-final-grupo4_default`).
+Requisitos: Docker daemon activo, Floci desplegado, Traefik escuchando en `:8088`/`:8082` y el controller en `:9103`. El monitoreo **no** necesita que el Compose de la aplicación esté levantado ni la red `ccu4-final-grupo4_default`.
 
 ```powershell
-cp .env.example .env
-docker compose up -d --build
-
 cd infra/monitoring
 cp .env.example .env
+# Definir GF_SECURITY_ADMIN_PASSWORD solo en .env local
 docker compose -f docker-compose.monitoring.yml up -d --build
 ```
 
@@ -54,7 +61,7 @@ docker compose -f docker-compose.monitoring.yml up -d --build
 - Estado de targets: http://localhost:9090/targets
 - Alertas: http://localhost:9090/alerts
 
-Para bajar solo monitoreo: `docker compose -f docker-compose.monitoring.yml down` (sin `-v`, para conservar datos). Para bajar todo: `docker compose down`.
+Para bajar solo monitoreo: `docker compose -f docker-compose.monitoring.yml down` (sin `-v`, para conservar datos).
 
 ## Configuración
 
@@ -66,30 +73,38 @@ Variables en `infra/monitoring/.env`:
 | `GF_SECURITY_ADMIN_PASSWORD` | obligatoria; se define solo en `.env` local, sin valor en `.env.example` | — |
 | `GRAFANA_PORT` | puerto host de Grafana | `3001` |
 | `PROMETHEUS_PORT` | puerto host de Prometheus | `9090` |
-| `APP_NETWORK` | red externa del stack principal | `ccu4-final-grupo4_default` |
-| `PROBE_TARGETS` | lista `nombre=url` separada por comas | `health=http://api:8000/health,menu=http://api:8000/menu` |
+| `PROBE_TARGETS` | lista `nombre=url` separada por comas | `health=http://host.docker.internal:8088/health,menu=http://host.docker.internal:8088/menu` |
 | `PROBE_INTERVAL_SECONDS` | intervalo de sondas | `15` |
 | `PROBE_TIMEOUT_SECONDS` | timeout por sonda | `3` |
 | `COLLECT_INTERVAL_SECONDS` | intervalo del exporter de Docker | `15` |
 
-Si se ejecuta la API directamente en el host (sin Docker), cambiar `PROBE_TARGETS` a `health=http://host.docker.internal:8000/health,...`.
+Si se prueba la API sin Traefik, sobreescribir `PROBE_TARGETS` con `http://host.docker.internal:8000/...` y ajustar `reverse-proxy.json`; esa variante es solo para diagnóstico.
 
 ## Integración del controller y el proxy
 
-No se modificaron sus archivos. Cuando Emilio o Jesús tengan endpoints de métricas, deben escribir un archivo JSON válido, por ejemplo:
+Los targets ya están versionados con los puertos confirmados:
 
 ```json
-[{"targets": ["controller:9100"], "labels": {"componente": "controller"}}]
+[{"targets": ["host.docker.internal:9103"], "labels": {"componente": "controller"}}]
 ```
 
-en `infra/monitoring/prometheus/targets.d/controller.json` o `reverse-proxy.json`. Prometheus recarga el archivo cada 30 segundos. Solo entonces aparecerán los paneles de escalamiento y ruteo.
+```json
+[{"targets": ["host.docker.internal:8082"], "labels": {"componente": "reverse-proxy"}}]
+```
+
+Prometheus recarga cada 30 s. Métricas esperadas:
+
+- Controller: `ccu4_controller_rps`, `ccu4_controller_aws_nodes`, `ccu4_controller_scale_out_total`, `ccu4_controller_scale_in_total`.
+- Traefik: `traefik_entrypoint_requests_total`, `traefik_entrypoint_request_duration_seconds_bucket/count/sum`, `traefik_service_server_up`, `traefik_router_requests_total`.
+- Traefik v3 **no** expone `traefik_service_requests_total`; no usar ese nombre en paneles ni alertas.
 
 ## Validación
 
 ```powershell
-python -c "import json,pathlib; json.loads(pathlib.Path('infra/monitoring/grafana/dashboards/ccu4-overview.json').read_text(encoding='utf-8')); print('dashboard JSON OK')"
+python -c "import json,pathlib; [json.loads(pathlib.Path(p).read_text(encoding='utf-8')) for p in ['infra/monitoring/grafana/dashboards/ccu4-overview.json','infra/monitoring/prometheus/targets.d/reverse-proxy.json','infra/monitoring/prometheus/targets.d/controller.json']]; print('JSON OK')"
 docker compose -f infra/monitoring/docker-compose.monitoring.yml config --quiet
-docker run --rm -v ${PWD}/infra/monitoring/prometheus:/etc/prometheus prom/prometheus:v2.55.0 promtool check config /etc/prometheus/prometheus.yml
+docker run --rm --entrypoint promtool -v "${PWD}/infra/monitoring/prometheus:/etc/prometheus" prom/prometheus:v2.55.0 check config /etc/prometheus/prometheus.yml
+docker run --rm --entrypoint promtool -v "${PWD}/infra/monitoring/prometheus/rules:/rules" prom/prometheus:v2.55.0 check rules /rules/cafeteria-alerts.yml
 ```
 
 La última validación requiere Docker daemon y se reportará como pendiente si no está disponible. Las alertas no tienen Alertmanager configurado: se visualizan en `/alerts` de Prometheus; integrar Alertmanager queda como mejora futura y no se simularon notificaciones.
