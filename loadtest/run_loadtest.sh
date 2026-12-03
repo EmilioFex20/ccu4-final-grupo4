@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-TARGET_HOST="${TARGET_HOST:-http://localhost:8000}"
+# El trafico entra por el reverse proxy de Traefik (host :8088). Dentro de un
+# contenedor, use TARGET_HOST=http://host.docker.internal:8088.
+TARGET_HOST="${TARGET_HOST:-http://localhost:8088}"
 NORMAL_USERS="${NORMAL_USERS:-10}"
 PEAK_USERS="${PEAK_USERS:-100}"
 SPIKE_USERS="${SPIKE_USERS:-150}"

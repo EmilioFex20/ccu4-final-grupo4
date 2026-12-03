@@ -14,7 +14,33 @@ LOG = logging.getLogger("ccu4_locust")
 LOG.setLevel(logging.INFO)
 LOG.addHandler(logging.FileHandler(RESULTS_DIR / "fases.log", encoding="utf-8"))
 
-TARGET_HOST = os.getenv("TARGET_HOST", "http://localhost:8000")
+
+def is_local_host(host):
+    return re.fullmatch(
+        r"https?://(localhost|127\.0\.0\.1|host\.docker\.internal)(:\d+)?/?",
+        host or "",
+        re.IGNORECASE,
+    ) is not None
+
+
+def running_in_container():
+    return Path("/.dockerenv").exists() or os.getenv("LOCUST_IN_CONTAINER") == "1"
+
+
+def normalize_target(host):
+    """Si Locust corre en un contenedor, localhost/127.0.0.1 es el propio
+    contenedor. El proxy vive en el host, por lo que se usa host.docker.internal."""
+    if running_in_container() and is_local_host(host):
+        return re.sub(
+            r"^(https?://)(localhost|127\.0\.0\.1)",
+            r"\1host.docker.internal",
+            host,
+            flags=re.IGNORECASE,
+        )
+    return host
+
+
+TARGET_HOST = normalize_target(os.getenv("TARGET_HOST", "http://localhost:8088"))
 NORMAL_USERS = int(os.getenv("NORMAL_USERS", "10"))
 PEAK_USERS = int(os.getenv("PEAK_USERS", "100"))
 SPIKE_USERS = int(os.getenv("SPIKE_USERS", "150"))
@@ -33,15 +59,13 @@ def timestamp():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def is_local_host(host):
-    return re.fullmatch(r"https?://(localhost|127\.0\.0\.1)(:\d+)?/?", host) is not None
-
-
 @events.init.add_listener
 def verificar_destino(environment, **kwargs):
-    if not is_local_host(TARGET_HOST) and os.getenv("ALLOW_REMOTE_TARGET") != "1":
+    effective = normalize_target(environment.host or TARGET_HOST)
+    environment.host = effective
+    if not is_local_host(effective) and os.getenv("ALLOW_REMOTE_TARGET") != "1":
         raise SystemExit(
-            f"Destino remoto bloqueado: {TARGET_HOST}. Use el default local o "
+            f"Destino remoto bloqueado: {effective}. Use el default local o "
             "configure ALLOW_REMOTE_TARGET=1 solo con autorizacion explícita."
         )
 
@@ -50,8 +74,8 @@ def verificar_destino(environment, **kwargs):
 def inicio_prueba(environment, **kwargs):
     LOG.info(
         "%s INICIO host=%s normal=%d pico=%d spike=%d rampa=%d/s duraciones=%s",
-        timestamp(), TARGET_HOST, NORMAL_USERS, PEAK_USERS, SPIKE_USERS, RAMP_RATE,
-        json.dumps(DURATIONS, sort_keys=True),
+        timestamp(), environment.host or TARGET_HOST, NORMAL_USERS, PEAK_USERS,
+        SPIKE_USERS, RAMP_RATE, json.dumps(DURATIONS, sort_keys=True),
     )
 
 

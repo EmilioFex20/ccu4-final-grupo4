@@ -51,6 +51,36 @@ groups:
           summary: "Un target de Prometheus está caído"
           description: "Prometheus no pudo scrapear {{ $labels.job }} en {{ $labels.instance }} durante 2 minutos."
 
+      - alert: ReverseProxyMetricsDown
+        expr: up{job="reverse-proxy"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: reverse-proxy
+        annotations:
+          summary: "Métricas del reverse proxy no disponibles"
+          description: "Prometheus no puede leer host.docker.internal:8082/metrics. Revisar Traefik y que el puerto 8082 esté publicado."
+
+      - alert: ControllerMetricsDown
+        expr: up{job="controller"} == 0
+        for: 2m
+        labels:
+          severity: warning
+          service: controller
+        annotations:
+          summary: "Métricas del controller no disponibles"
+          description: "Prometheus no puede leer host.docker.internal:9103/metrics. Revisar que el controller esté corriendo."
+
+      - alert: NoHealthyProxyBackends
+        expr: sum(traefik_service_server_up{service=~"api-pool.*"}) == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: reverse-proxy
+        annotations:
+          summary: "El pool del proxy no tiene servidores sanos"
+          description: "Todos los servidores de api-pool@file o api-pool-http@http están caídos. Revisar la API local y los nodos AWS."
+
   - name: cafeteria-recursos
     rules:
       - alert: ContainerHighCPU
@@ -82,3 +112,13 @@ groups:
         annotations:
           summary: "Reinicios frecuentes en {{ $labels.name }}"
           description: "El contenedor se reinició más de 3 veces en 15 minutos."
+
+      - alert: AwsNodeLimitExceeded
+        expr: ccu4_controller_aws_nodes > 2
+        for: 5m
+        labels:
+          severity: warning
+          service: cost-control
+        annotations:
+          summary: "Más de 2 nodos AWS activos"
+          description: "El controller reporta {{ $value }} nodos AWS. El límite operativo es 2 y las instancias deben vivir 5–10 minutos; revisar costo y terminación."

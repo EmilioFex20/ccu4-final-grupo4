@@ -1,1 +1,1 @@
-[]
+[{"targets":["host.docker.internal:8082"],"labels":{"componente":"reverse-proxy"}}]

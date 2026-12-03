@@ -21,13 +21,21 @@ scrape_configs:
     static_configs:
       - targets: ["docker-exporter:9102"]
 
+  # Controller (infra/controller/controller.py): ccu4_controller_rps,
+  # ccu4_controller_aws_nodes, ccu4_controller_scale_out_total y
+  # ccu4_controller_scale_in_total en host.docker.internal:9103/metrics.
   - job_name: controller
+    metrics_path: /metrics
     file_sd_configs:
       - files:
           - targets.d/controller.json
         refresh_interval: 30s
 
+  # Traefik v3 (infra/proxy/traefik.yml): traefik_entrypoint_requests_total,
+  # traefik_entrypoint_request_duration_seconds_* y traefik_service_server_up
+  # en host.docker.internal:8082/metrics (entrypoint "metrics").
   - job_name: reverse-proxy
+    metrics_path: /metrics
     file_sd_configs:
       - files:
           - targets.d/reverse-proxy.json
