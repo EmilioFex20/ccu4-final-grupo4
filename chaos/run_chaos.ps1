@@ -1,7 +1,10 @@
 ﻿param(
   [string]$ApiUrl = "http://localhost:8000",
   [string]$WebUrl = "http://localhost:3000",
+  [string]$ProxyUrl = "http://localhost:8088",
+  [string]$ProxyMetricsUrl = "http://localhost:8082",
   [int]$LoadPid = 0,
+  [switch]$Hybrid,
   [switch]$AllowRemoteTarget
 )
 
@@ -15,7 +18,11 @@ $reportPath = Join-Path $results "chaos-$stamp.json"
 $resultados = @()
 $ApiUrl = $ApiUrl.TrimEnd('/')
 $WebUrl = $WebUrl.TrimEnd('/')
+$ProxyUrl = $ProxyUrl.TrimEnd('/')
+$ProxyMetricsUrl = $ProxyMetricsUrl.TrimEnd('/')
 $HealthUrl = "$ApiUrl/health"
+$ProxyHealthUrl = "$ProxyUrl/health"
+$ProxyMetricsEndpoint = "$ProxyMetricsUrl/metrics"
 
 function Ahora { Get-Date -Format "yyyy-MM-ddTHH:mm:ssK" }
 
@@ -70,9 +77,19 @@ function CargaActiva {
 if (-not ($ApiUrl -match '^https?://(localhost|127\.0\.0\.1)(:\d+)?/?$') -and -not $AllowRemoteTarget) {
   throw "Chaos está limitado a localhost. Use -AllowRemoteTarget solo con autorización explícita."
 }
+if (-not ($ProxyUrl -match '^https?://(localhost|127\.0\.0\.1)(:\d+)?/?$') -and -not $AllowRemoteTarget) {
+  throw "El proxy de chaos está limitado a localhost. Use -AllowRemoteTarget solo con autorización explícita."
+}
 
 if (-not (Test-Url $HealthUrl)) {
   throw "La API no responde en $HealthUrl. Levante el stack antes de ejecutar chaos."
+}
+
+$proxyDisponible = Test-Url $ProxyMetricsEndpoint
+if ($proxyDisponible) {
+  Write-Output "Proxy detectado: métricas en $ProxyMetricsEndpoint; salud en $ProxyHealthUrl"
+} else {
+  Write-Output "Proxy no disponible en $ProxyMetricsEndpoint; los escenarios de proxy se registrarán como pendientes."
 }
 
 $pedido = $null
@@ -88,24 +105,44 @@ try {
 }
 
 try {
-  Compose @("stop", "api")
-  if (Esperar $false 30) {
-    Registrar "caida_api" "ok" "la API dejó de responder tras detener el contenedor api; $(CargaActiva)"
+  if ($Hybrid) {
+    Registrar "caida_api" "pendiente" "modo híbrido: no se detiene la API de Floci; el escenario local requiere docker compose"
   } else {
-    Registrar "caida_api" "fallo" "la API siguió respondiendo o no se pudo verificar la caída"
+    Compose @("stop", "api")
+    if (Esperar $false 30) {
+      Registrar "caida_api" "ok" "la API dejó de responder tras detener el contenedor api; $(CargaActiva)"
+    } else {
+      Registrar "caida_api" "fallo" "la API siguió respondiendo o no se pudo verificar la caída"
+    }
   }
 
-  Compose @("start", "api")
-  if (Esperar $true 90) {
-    Registrar "recuperacion_api" "ok" "/health volvió a responder 2xx; $(CargaActiva)"
+  if ($Hybrid) {
+    Registrar "proxy_sin_backend_api" "pendiente" "modo híbrido: no se simula caída del backend para no afectar Floci"
+  } elseif ($proxyDisponible) {
+    if (-not (Test-Url $ProxyHealthUrl)) {
+      Registrar "proxy_sin_backend_api" "ok" "el proxy deja de reportar /health sano mientras la API local está detenida"
+    } else {
+      Registrar "proxy_sin_backend_api" "fallo" "el proxy siguió reportando /health sano sin API local; puede haber nodos AWS activos"
+    }
   } else {
-    Registrar "recuperacion_api" "fallo" "/health no recuperó en 90 segundos"
+    Registrar "proxy_sin_backend_api" "pendiente" "métricas del proxy no disponibles; no se evalúa el ruteo"
+  }
+
+  if ($Hybrid) {
+    Registrar "recuperacion_api" "pendiente" "modo híbrido: la API de Floci no se detuvo; no aplica recuperación local"
+  } else {
+    Compose @("start", "api")
+    if (Esperar $true 90) {
+      Registrar "recuperacion_api" "ok" "/health volvió a responder 2xx; $(CargaActiva)"
+    } else {
+      Registrar "recuperacion_api" "fallo" "/health no recuperó en 90 segundos"
+    }
   }
 
   try {
     $consultado = Invoke-RestMethod -Uri "$ApiUrl/orders/$($pedido.id)" -TimeoutSec 5
     if ($consultado.id -eq $pedido.id -and $consultado.customer_name -eq $pedido.customer_name) {
-      Registrar "persistencia_pedidos" "ok" "pedido $($pedido.id) íntegro tras reinicio de api"
+      Registrar "persistencia_pedidos" "ok" "pedido $($pedido.id) íntegro tras el escenario; $(CargaActiva)"
     } else {
       Registrar "persistencia_pedidos" "fallo" "el pedido recuperado no coincide con el original"
     }
@@ -113,43 +150,61 @@ try {
     Registrar "persistencia_pedidos" "fallo" "no se pudo consultar el pedido: $_"
   }
 
-  Compose @("restart", "api")
-  if (Esperar $true 90) {
-    Registrar "reinicio_api" "ok" "/health respondió tras docker compose restart api; $(CargaActiva)"
+  if ($Hybrid) {
+    Registrar "reinicio_api" "pendiente" "modo híbrido: no se reinicia la API de Floci; el escenario local requiere docker compose"
   } else {
-    Registrar "reinicio_api" "fallo" "/health no respondió tras el reinicio"
+    Compose @("restart", "api")
+    if (Esperar $true 90) {
+      Registrar "reinicio_api" "ok" "/health respondió tras docker compose restart api; $(CargaActiva)"
+    } else {
+      Registrar "reinicio_api" "fallo" "/health no respondió tras el reinicio"
+    }
   }
 
-  Compose @("stop", "web")
-  Start-Sleep -Seconds 3
-  if (Test-Url $HealthUrl) {
-    Registrar "perdida_nodo_web" "ok" "la API sigue disponible con el frontend detenido; $(CargaActiva)"
+  if ($Hybrid) {
+    Registrar "perdida_nodo_web" "pendiente" "modo híbrido: no se detiene el frontend de Floci"
+    if (Test-Url $WebUrl) {
+      Registrar "recuperacion_web" "ok" "frontend respondió en $WebUrl"
+    } else {
+      Registrar "recuperacion_web" "fallo" "frontend no respondió en $WebUrl"
+    }
   } else {
-    Registrar "perdida_nodo_web" "fallo" "la API dejó de estar disponible al detener web"
-  }
-  Compose @("start", "web")
-  if (Test-Url $WebUrl) {
-    Registrar "recuperacion_web" "ok" "frontend respondió en $WebUrl"
-  } else {
-    Registrar "recuperacion_web" "fallo" "frontend no respondió en $WebUrl"
+    Compose @("stop", "web")
+    Start-Sleep -Seconds 3
+    if (Test-Url $HealthUrl) {
+      Registrar "perdida_nodo_web" "ok" "la API sigue disponible con el frontend detenido; $(CargaActiva)"
+    } else {
+      Registrar "perdida_nodo_web" "fallo" "la API dejó de estar disponible al detener web"
+    }
+    Compose @("start", "web")
+    if (Test-Url $WebUrl) {
+      Registrar "recuperacion_web" "ok" "frontend respondió en $WebUrl"
+    } else {
+      Registrar "recuperacion_web" "fallo" "frontend no respondió en $WebUrl"
+    }
   }
 
   $proxy = & docker ps --format "{{.Names}}" 2>&1 | Select-String -SimpleMatch "proxy"
-  if ($proxy) {
-    Registrar "reverse_proxy" "pendiente" "hay un contenedor proxy, pero su puerto/métricas dependen de Jesús; verificar manualmente"
+  $proxyHealth = Test-Url $ProxyHealthUrl
+  $proxyMetrics = Test-Url $ProxyMetricsEndpoint
+  if ($proxyHealth -and $proxyMetrics) {
+    Registrar "reverse_proxy" "ok" "Traefik responde /health en $ProxyUrl y métricas en $ProxyMetricsEndpoint; $(CargaActiva)"
+  } elseif ($proxy -or $proxyHealth -or $proxyMetrics) {
+    Registrar "reverse_proxy" "fallo" "proxy parcial: health=$proxyHealth metrics=$proxyMetrics; revisar $ProxyUrl y $ProxyMetricsEndpoint"
   } else {
-    Registrar "reverse_proxy" "pendiente" "no existe reverse proxy en el stack actual"
+    Registrar "reverse_proxy" "pendiente" "no se detectó Traefik en $ProxyUrl ni métricas en $ProxyMetricsEndpoint; el escenario no se marca como éxito"
   }
 } finally {
-  Compose @("start", "api", "web")
+  if (-not $Hybrid) { Compose @("start", "api", "web") }
   $recuperado = Esperar $true 90
-  Registrar "recuperacion_final" $(if ($recuperado) { "ok" } else { "fallo" }) "estado final del stack local; $(CargaActiva)"
+  $alcance = if ($Hybrid) { "stack híbrido (sin cambios en Floci)" } else { "stack local" }
+  Registrar "recuperacion_final" $(if ($recuperado) { "ok" } else { "fallo" }) "estado final del $alcance; $(CargaActiva)"
   $informe = [ordered]@{
     fecha_hora_inicio = $stamp
     fecha_hora_fin = Ahora
     objetivo = $ApiUrl
     pedido_referencia = $pedido.id
-    criterios = "caída verificada, /health recuperado, pedido íntegro, frontend recuperado, sin borrado de volúmenes"
+    criterios = "caída verificada, /health recuperado, pedido íntegro, frontend recuperado, proxy con health y métricas, sin borrado de volúmenes"
     escenarios = $resultados
   }
   $json = $informe | ConvertTo-Json -Depth 8
